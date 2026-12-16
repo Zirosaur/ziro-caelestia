@@ -640,9 +640,30 @@ Singleton {
             ],
             defaults: {}
         },
+        // NOTE(fork): the notification dock on its own, for any layout (NotifsElement.qml)
+        {
+            id: "notifs",
+            name: Tr.tr("Notifications"),
+            icon: "notifications",
+            group: "info",
+            sized: true,
+            box: [0.22, 0.45],
+            at: [0.97, 0.5, "r"],
+            description: Tr.tr("Your notifications, to read and clear without unlocking"),
+            options: [
+                {
+                    key: "card",
+                    label: Tr.tr("Card behind it"),
+                    type: "toggle"
+                }
+            ],
+            defaults: {
+                card: true
+            }
+        },
         {
             id: "equalizer",
-            name: Tr.tr("Visualizer"),
+            name: Tr.tr("Desktop visualizer"),
             icon: "graphic_eq",
             group: "info",
             sized: true,
@@ -776,11 +797,11 @@ Singleton {
         },
         {
             id: "bottomText",
-            name: Tr.tr("Bottom text"),
+            name: Tr.tr("Splash text"),
             icon: "short_text",
             group: "decoration",
             at: [0.5, 0.97, "b"],
-            description: Tr.tr("A line from the desktop's bottom text, turning over as it does"),
+            description: Tr.tr("A line from the desktop's splash text, turning over as it does"),
             options: root.textOptions,
             defaults: Object.assign({}, root.textDefaults, {
                 size: "body",
@@ -1033,8 +1054,11 @@ Singleton {
     // Which widgets a widget column shows: its own list, or for one saved before columns chose
     // their own, the widgets assigned to its column in the old widgets list
     function widgetsFor(opts: var): var {
-        if (Array.isArray(opts?.widgets))
-            return opts.widgets;
+        const saved = opts?.widgets;
+        // Saved in the config it comes back from C++ as an array-like QVariantList,
+        // not a JavaScript array, so Array.isArray is false for it
+        if (saved !== null && typeof saved === "object" && typeof saved.length === "number")
+            return Array.from(saved);
         const side = opts?.column ?? "left";
         const entries = GlobalConfig.lock.widgets?.values ?? [];
         return entries.filter(e => e.enabled && (side === "all" || e.column === side)).map(e => e.id);

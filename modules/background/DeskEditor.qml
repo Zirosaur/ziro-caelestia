@@ -198,7 +198,7 @@ Item {
         case "utilities":
             return ["utilities"];
         case "text":
-            // The bottom text's settings live under utilities in the config
+            // The splash text's settings live under utilities in the config
             return ["utilities"];
         }
         // The desktop and the widget picker: the widgets, the clock and the rest of the background
@@ -932,7 +932,7 @@ Item {
                 property string pageKey: "text"
 
                 icon: "subtitles"
-                text: Tr.tr("Desktop text")
+                text: Tr.tr("Splash text")
                 tone: "plain"
                 fillChecked: false
                 checked: root.page === "text"
@@ -943,7 +943,7 @@ Item {
                 property string pageKey: "floorEq"
 
                 icon: "equalizer"
-                text: Tr.tr("Floor equalizer")
+                text: Tr.tr("Desktop visualizer")
                 tone: "plain"
                 fillChecked: false
                 checked: root.page === "floorEq"
@@ -1026,6 +1026,52 @@ Item {
             anchors.fill: parent
         }
 
+        // NOTE(fork): switching to another kind of page while the drawer is open fades the new one
+        // up into place, rather than swapping it in on the spot. The two desktop pages (text and
+        // floor equalizer) slide between themselves instead (DeskSettingsPage.qml)
+        property string lastPage
+        readonly property string pageGroup: root.extraPages.includes(root.shownPage) ? "desk" : root.shownPage
+
+        onPageGroupChanged: {
+            if (lastPage !== "" && pageGroup !== "" && root.drawerProgress > 0.99)
+                pageSwap.restart();
+            lastPage = pageGroup;
+        }
+
+        Behavior on width {
+            enabled: root.drawerProgress > 0.99
+
+            Anim {
+                type: Anim.DefaultSpatial
+            }
+        }
+
+        ParallelAnimation {
+            id: pageSwap
+
+            Anim {
+                target: pages
+                property: "opacity"
+                from: 0
+                to: 1
+                type: Anim.DefaultEffects
+            }
+
+            Anim {
+                target: pages
+                property: "y"
+                from: Tokens.padding.extraLarge
+                to: 0
+                type: Anim.DefaultSpatial
+            }
+        }
+
+        Item {
+            id: pages
+
+            width: parent.width
+            height: parent.height
+
         // The widget layer parents its picker here (DesktopWidgets.qml) while the editor is up
         Item {
             id: pickerSlot
@@ -1060,6 +1106,7 @@ Item {
                 screen: root.screen
                 kind: root.shownPage
             }
+        }
         }
     }
 

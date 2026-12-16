@@ -87,7 +87,7 @@ PageBase {
         }
     ]
 
-    title: Tr.tr("Visualizer")
+    title: Tr.tr("Desktop visualizer")
     isSubPage: true
 
     ColumnLayout {
@@ -98,7 +98,7 @@ PageBase {
 
         SectionHeader {
             first: true
-            text: Tr.tr("Visualizer")
+            text: Tr.tr("Desktop visualizer")
         }
 
         ToggleRow {

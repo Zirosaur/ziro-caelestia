@@ -64,9 +64,11 @@ StyledRect {
             // NOTE(fork): the card had a night light toggle but never offered it here, so it could
             // only be switched on from Nexus
             nightLight: ["bedtime", Tr.tr("Night light")],
-            vpn: ["vpn_key", Tr.tr("VPN")]
+            darkMode: ["dark_mode", Tr.tr("Dark mode")],
+            vpn: ["vpn_key", Tr.tr("VPN")],
+            webcam: ["videocam", Tr.tr("Webcam mirror")]
         })
-    readonly property var hiddenIds: Object.keys(toggleInfo).filter(id => !configToggles.some(t => t.id === id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0))
+    readonly property var hiddenIds: Object.keys(toggleInfo).filter(id => (id !== "webcam" || GlobalConfig.plugins.webcam.enabled) && !configToggles.some(t => t.id === id) && (id !== "vpn" || GlobalConfig.utilities.vpn.selectedProvider.length > 0))
 
     function showToggle(id: string): void {
         const list = GlobalConfig.utilities.quickToggles;
@@ -111,6 +113,9 @@ StyledRect {
 
             if (item.id === "vpn")
                 return GlobalConfig.utilities.vpn.selectedProvider.length > 0;
+
+            if (item.id === "webcam" && !GlobalConfig.plugins.webcam.enabled)
+                return false;
 
             seenIds.add(item.id);
             return true;
@@ -207,6 +212,20 @@ StyledRect {
         root.heldMoved = false;
         root.heldId = id;
         root.setMorph(id, 0);
+    }
+
+    // NOTE(fork): a hidden toggle dragged out of the tray. It is shown straight away and picked up
+    // under the pointer, so from there it is an ordinary drag: it reflows the others as it moves,
+    // and dropped back over the tray it is hidden again
+    function bringOut(id: string, scenePos: point): void {
+        root.showToggle(id);
+        Qt.callLater(() => {
+            if (!root.layoutInfo.slots[id])
+                return;
+            root.pickUp(id, scenePos);
+            root.grabOffset = Qt.point(root.layoutInfo.slots[id].w / 2, root.toggleHeight / 2);
+            root.holdMoved(scenePos);
+        });
     }
 
     function holdMoved(scenePos: point): void {
@@ -508,6 +527,10 @@ StyledRect {
                         return dndComp;
                     case "nightLight":
                         return nightLightComp;
+                    case "darkMode":
+                        return darkModeComp;
+                    case "webcam":
+                        return webcamComp;
                     case "vpn":
                         return vpnComp;
                         }
@@ -621,12 +644,14 @@ StyledRect {
                 spacing: Tokens.spacing.small
 
                 StyledText {
-                    text: root.overTray ? Tr.tr("Let go to hide it") : root.hiddenIds.length > 0 ? Tr.tr("Tap to add, or drag a toggle here to hide it") : Tr.tr("Drag a toggle here to hide it")
+                    text: root.overTray ? Tr.tr("Let go to hide it") : root.hiddenIds.length > 0 ? Tr.tr("Tap or drag out to add, or drag a toggle here to hide it") : Tr.tr("Drag a toggle here to hide it")
                     color: root.overTray ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.medium
                 }
 
                 Flow {
+                    id: trayFlow
+
                     width: parent.width
                     spacing: Tokens.spacing.small
                     visible: root.hiddenIds.length > 0
@@ -640,9 +665,65 @@ StyledRect {
                             icon: root.toggleInfo[modelData][0]
                             type: IconButton.Tonal
                             isRound: true
-                            onClicked: root.showToggle(modelData)
                         }
                     }
+                }
+            }
+
+            // Tap a hidden toggle to add it at the end, or drag it out into the grid to put it
+            // somewhere in particular. One area over the whole tray rather than one per chip: the
+            // chip goes from the tray the moment it is brought out, and would take the drag with it
+            MouseArea {
+                id: trayDrag
+
+                property string pressedId
+                property point pressScene
+                property bool dragging
+
+                function reset(): void {
+                    pressedId = "";
+                    dragging = false;
+                }
+
+                anchors.fill: parent
+                preventStealing: true
+                cursorShape: dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+
+                onPressed: e => {
+                    const f = trayFlow.mapFromItem(trayDrag, e.x, e.y);
+                    const chip = trayFlow.visible ? trayFlow.childAt(f.x, f.y) : null;
+                    pressedId = chip?.modelData ?? "";
+                    if (!pressedId) {
+                        e.accepted = false;
+                        return;
+                    }
+                    pressScene = mapToItem(null, e.x, e.y);
+                    dragging = false;
+                }
+                onPositionChanged: e => {
+                    if (!pressed || !pressedId)
+                        return;
+                    const p = mapToItem(null, e.x, e.y);
+                    if (!dragging) {
+                        if (Math.hypot(p.x - pressScene.x, p.y - pressScene.y) < 8)
+                            return;
+                        dragging = true;
+                        root.bringOut(pressedId, p);
+                        return;
+                    }
+                    root.holdMoved(p);
+                }
+                onReleased: {
+                    if (dragging)
+                        root.holdReleased(true);
+                    else if (pressedId)
+                        root.showToggle(pressedId);
+                    reset();
+                }
+                onCanceled: {
+                    if (dragging)
+                        root.holdReleased(true);
+                    reset();
                 }
             }
         }
@@ -823,6 +904,28 @@ StyledRect {
 
                 HyprSunset.toggle();
             }
+        }
+    }
+
+    // NOTE(fork): flips the scheme between light and dark, the same as the switch in Nexus
+    Component {
+        id: darkModeComp
+
+        Toggle {
+            icon: Colours.currentLight ? "light_mode" : "dark_mode"
+            checked: !Colours.currentLight
+            onClicked: Colours.setMode(Colours.currentLight ? "dark" : "light")
+        }
+    }
+
+    Component {
+        id: webcamComp
+
+        Toggle {
+            icon: "videocam"
+            checked: Webcam.open
+            inactiveOnColour: Colours.palette.m3onSurfaceVariant
+            onClicked: Webcam.toggle()
         }
     }
 

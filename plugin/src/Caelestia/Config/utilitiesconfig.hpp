@@ -140,6 +140,7 @@ class UtilitiesConfig : public settings::ObjectNode {
 
     CONFIG_PROPERTY(bool, enabled, true)
     CONFIG_PROPERTY(int, maxToasts, 4)
+    CONFIG_PROPERTY(bool, showOnHover, true)
     CONFIG_SUBOBJECT(UtilitiesCards, cards)
     CONFIG_GLOBAL_SUBOBJECT(UtilitiesToasts, toasts)
     CONFIG_GLOBAL_SUBOBJECT(UtilitiesVpn, vpn)
@@ -160,7 +161,9 @@ class UtilitiesConfig : public settings::ObjectNode {
             // NOTE(fork): off by default - hyprsunset is not installed for everyone, and a toggle that
             // cannot do anything is worse than one that has to be added
             LIST_ENTRY(nightLight, false),
+            LIST_ENTRY(darkMode, true),
             LIST_ENTRY(vpn, false),
+            LIST_ENTRY(webcam, true),
         }))
 };
 

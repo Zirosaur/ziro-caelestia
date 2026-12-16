@@ -23,6 +23,8 @@ Item {
     //   "blur"     the blur alone, with only a whisper of plate over it
     //   "frosted"  a milky, more opaque plate that keeps the blur and adds a sheen down from the top
     //   "material" a solid surface: no blur, no tint, and a firmer hairline
+    //   "clear"    no surface at all: just the card's content on the wallpaper, with a soft shadow
+    //              under the content so it still reads
     // Empty is glass, which is what a preview gets
     property string surfaceStyle: ""
 
@@ -30,6 +32,7 @@ Item {
     readonly property bool frosted: root.surface === "frosted"
     readonly property bool material: root.surface === "material"
     readonly property bool pureBlur: root.surface === "blur"
+    readonly property bool clear: root.surface === "clear"
 
     // How badly the wallpaper fights the text: light text over a bright wallpaper (or dark over a dark
     // one) reads as 1, a wallpaper that already contrasts with the scheme as 0. Below a third it is fine
@@ -37,7 +40,7 @@ Item {
     // The least plate a card keeps for its text to stay readable over that wallpaper. Only lifts a
     // plate that is there at all: an opacity of 0 is asking for bare content and still gets it
     readonly property real legibleFloor: root.clash * (root.pureBlur ? 0.55 : 0.8)
-    readonly property real stylePlate: root.material ? 1 : root.frosted ? Math.max(GlobalConfig.background.desktopWidgets.opacity, 0.55) : root.pureBlur ? GlobalConfig.background.desktopWidgets.opacity * 0.3 : GlobalConfig.background.desktopWidgets.opacity
+    readonly property real stylePlate: root.clear ? 0 : root.material ? 1 : root.frosted ? Math.max(GlobalConfig.background.desktopWidgets.opacity, 0.55) : root.pureBlur ? GlobalConfig.background.desktopWidgets.opacity * 0.3 : GlobalConfig.background.desktopWidgets.opacity
     property real plateOpacity: root.stylePlate > 0 ? Math.max(root.stylePlate, root.legibleFloor) : 0
     // At 0 the card is its bare content on the wallpaper: the plate, its tint and hairline, the blur
     // behind it and the shadow under it all go away, and only what the widget draws itself is left
@@ -56,6 +59,21 @@ Item {
     // Press and hold anywhere on the card that isn't something interactive. Sits under the card's
     // own content, so a hold on a button or a note still belongs to that, and off in the previews
     property bool holdEnabled
+
+    // NOTE(fork): a card squeezed smaller than its content (resized by hand) shrinks the content to
+    // fit rather than cutting it off, so a smaller card is the same card, smaller. It is laid out at
+    // its own natural height and scaled about its top middle; the width is left as it is, since
+    // widening it to make up for the scale would reflow it and change the very height being fitted.
+    // Below `minFitScale` text stops reading, so past that it keeps that size and is cut off at the
+    // card's padding instead (a long list, say, simply shows fewer rows)
+    readonly property real minFitScale: 0.6
+    readonly property real fitScale: {
+        const avail = root.height - root.padding * 2;
+        const need = col.implicitHeight;
+        if (need <= 0 || avail >= need - 1)
+            return 1;
+        return Math.max(root.minFitScale, avail / need);
+    }
 
     // Emitted once the card has been held down; the desktop drops into rearrange mode on it.
     // Not `held`, which the desktop cards already use for "this is the card being dragged"
@@ -80,13 +98,17 @@ Item {
     onParentChanged: updateOrigin()
     Component.onCompleted: updateOrigin()
 
-    layer.enabled: root.plateVisible && PowerSaving.shadows
+    // A clear card keeps the shadow too, but tight under the content itself: with no plate it is
+    // what keeps the text off a busy wallpaper
+    layer.enabled: (root.plateVisible || root.clear) && PowerSaving.shadows
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: Colours.palette.m3shadow
-        shadowOpacity: root.material ? 0.25 : 0.35
-        shadowBlur: 0.6
-        shadowVerticalOffset: 4
+        // A light card wants a lighter, softer shadow: the dark one it shares with dark mode made light
+        // cards look smudged at the edges rather than lifted
+        shadowOpacity: root.clear ? (Colours.light ? 0.35 : 0.6) : (root.material ? 0.25 : 0.35) * (Colours.light ? 0.55 : 1)
+        shadowBlur: root.clear ? 0.3 : 0.6
+        shadowVerticalOffset: root.clear ? 1 : 4
     }
 
     Loader {
@@ -146,7 +168,9 @@ Item {
         radius: root.radius
         color: Qt.alpha(Colours.palette.m3primary, root.material ? 0 : root.pureBlur ? 0.02 : 0.04)
         border.width: 1
-        border.color: Qt.alpha(Colours.palette.m3outlineVariant, root.material ? 0.7 : 0.5)
+        // In light mode the edge of glass catches the light rather than darkening, so a see-through card
+        // gets a bright rim there instead of a grey line (a material one keeps its outline)
+        border.color: Colours.light && !root.material ? Qt.rgba(1, 1, 1, 0.6) : Qt.alpha(Colours.palette.m3outlineVariant, root.material ? 0.7 : 0.5)
         opacity: root.plateOpacity
         visible: root.plateVisible
     }
@@ -160,14 +184,24 @@ Item {
         onClicked: root.clicked()
     }
 
-    ColumnLayout {
-        id: col
+    Item {
+        id: body
 
         anchors.fill: parent
         anchors.margins: root.padding
-        // NOTE(fork): a card squeezed smaller than its content (resized by hand) cuts it off at its
-        // padding rather than spilling over the next card
-        clip: root.height < root.implicitHeight - 1
+        clip: col.implicitHeight * root.fitScale > height + 1
+    }
+
+    ColumnLayout {
+        id: col
+
+        parent: body
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: root.fitScale < 1 ? implicitHeight : body.height
+        transformOrigin: Item.Top
+        scale: root.fitScale
         spacing: Tokens.spacing.medium
 
         RowLayout {

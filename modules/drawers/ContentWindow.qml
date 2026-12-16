@@ -13,43 +13,31 @@ import qs.components
 import qs.components.containers
 import qs.services
 import qs.modules.bar
+import qs.modules.festive
 
 StyledWindow {
     id: root
 
     readonly property alias bar: bar
     readonly property alias interactionWrapper: interactions
+    // NOTE(fork): for the bottom exclusion zone, which keeps the dock's space free (see Exclusions.qml)
+    readonly property Item dock: panels.dock
 
     readonly property ScreenState screenState: ShellState.forScreen(screen)
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
     readonly property HyprlandWorkspace specialWs: Hypr.specialWorkspaceFor(monitor)
-    readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
-    readonly property bool hasFullscreen: {
-        if (specialWs)
-            return specialWs.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1);
-        return hasFullscreenOnNormalWs;
-    }
+    readonly property bool hasFullscreenOnNormalWs: Hypr.hasFullscreenWindowOnWs(monitor?.activeWorkspace)
+    readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(monitor)
 
     // On an empty workspace the bar's middle stretch can be dropped so the wallpaper shows through
     // (config bar.hideMiddleOnDesktop). Floating windows don't count as covering the desktop.
-    readonly property bool desktopEmpty: monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true
+    // NOTE(fork): a window only counts once Hyprland has said it is tiled. A new one has no details
+    // until the refresh that follows its opening comes back, and reading that as tiled filled the
+    // bar in for a moment under every floating window that opened on an empty desktop (Nexus, say)
+    readonly property bool desktopEmpty: monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating !== false) ?? true
     readonly property bool middleHidden: contentItem.Config.bar.hideMiddleOnDesktop && desktopEmpty && bar.hasMiddle && !hasFullscreen
     property real middleProg: middleHidden ? 1 : 0
-    // Vertical offset for a panel hanging from the top or bottom edge: while the bar's middle is cut away the
-    // frame is thinner there, so a panel sitting in that stretch moves back towards the screen edge to stay
-    // attached to it. A panel over one of the bar's ends (or overlapping them) stays where it is.
-
-    function shiftFor(panel: Item, atTop: bool): real {
-        if (!(atTop ? bar.onTop : bar.onBottom))
-            return 0;
-
-        const left = panel.x + bar.insetLeft;
-        if (left < bar.middleStart || left + panel.width > bar.middleEnd)
-            return 0;
-
-        return (atTop ? -1 : 1) * bar.cutDepth * middleProg;
-    }
 
     readonly property real dashboardShift: shiftFor(panels.dashboard, panels.dashboard.atTop)
 
@@ -62,38 +50,22 @@ StyledWindow {
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
 
     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
-
-    readonly property real borderRounding: (GameMode.enabled && GlobalConfig.utilities.gameMode.options["decoration:rounding"] === 0 ? 0 : contentItem.Config.border.rounding) * (1 - fsTransitionProg)
-
+    readonly property real roundingScale: (GameMode.enabled && GlobalConfig.utilities.gameMode.options["decoration:rounding"] === 0 ? 0 : 1) * (1 - fsTransitionProg)
+    readonly property real borderRounding: contentItem.Config.border.rounding * root.roundingScale
     readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
 
     readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
 
     property color surfaceColour: Colours.tPalette.m3surface
 
-    // NOTE(fork): the unread dot in the frame's top-right corner (border.notifBadge). Held back while a popup
-    // is up (it would merge into the popup's panel) and while the sidebar is open, where they're being read
-    readonly property bool badgeShown: contentItem.Config.border.notifBadge && Notifs.unreadCount > 0 && Notifs.popups.length === 0 && !screenState.sidebar && !hasFullscreen
+    // NOTE(fork): the dot in the frame's top-right corner (border.notifBadge), shown for as long as anything is
+    // left in the notification centre. Held back while a popup is up, where it would merge into the popup's panel
+    readonly property bool badgeShown: contentItem.Config.border.notifBadge && Notifs.notClosed.length > 0 && Notifs.popups.length === 0 && !hasFullscreen
     property real badgeProg: badgeShown ? 1 : 0
     // Where the dot sits: tucked into the frame's corner, halfway along the diagonal from the screen's corner to
     // the frame's rounded inner edge, where the frame is at its thickest
     readonly property real badgeCx: width - (bar.insetRight + borderRounding * (1 - Math.SQRT1_2)) / 2
     readonly property real badgeCy: (bar.insetTop + borderRounding * (1 - Math.SQRT1_2)) / 2
-
-    Behavior on badgeProg {
-        Anim {
-            type: Anim.FastSpatial
-        }
-    }
-
-    // Opening or closing the sidebar counts as having seen what's in it
-    Connections {
-        target: root.screenState
-
-        function onSidebarChanged(): void {
-            Notifs.markSeen();
-        }
-    }
 
     readonly property int dragMaskPadding: {
         if (focusGrab.active || panels.popouts.isDetached)
@@ -113,6 +85,25 @@ StyledWindow {
             if (contentItem.Config[panel].enabled)
                 thresholds.push(contentItem.Config[panel].dragThreshold);
         return Math.max(...thresholds);
+    }
+
+    // The same move for the notch going into / out of the bar. It uses the same animation as middleProg and starts
+    // in the same instant, so the frame, the notch and its content stay in step.
+    property real notchMorph: desktopEmpty ? 1 : 0
+
+    // Vertical offset for a panel hanging from the top or bottom edge: while the bar's middle is cut away the
+    // frame is thinner there, so a panel sitting in that stretch moves back towards the screen edge to stay
+    // attached to it. A panel over one of the bar's ends (or overlapping them) stays where it is.
+
+    function shiftFor(panel: Item, atTop: bool): real {
+        if (!(atTop ? bar.onTop : bar.onBottom))
+            return 0;
+
+        const left = panel.x + bar.insetLeft;
+        if (left < bar.middleStart || left + panel.width > bar.middleEnd)
+            return 0;
+
+        return (atTop ? -1 : 1) * bar.cutDepth * middleProg;
     }
 
     onHasFullscreenChanged: {
@@ -139,6 +130,12 @@ StyledWindow {
     anchors.left: true
     anchors.right: true
 
+    Behavior on badgeProg {
+        Anim {
+            type: Anim.FastSpatial
+        }
+    }
+
     Behavior on fsTransitionProg {
         Anim {}
     }
@@ -150,10 +147,6 @@ StyledWindow {
             type: Anim.DefaultEffects
         }
     }
-
-    // The same move for the notch going into / out of the bar. It uses the same animation as middleProg and starts
-    // in the same instant, so the frame, the notch and its content stay in step.
-    property real notchMorph: desktopEmpty ? 1 : 0
 
     Behavior on notchMorph {
         Anim {
@@ -230,6 +223,30 @@ StyledWindow {
         }
     }
 
+    // NOTE(fork): the authentication prompt's dimming, while its panel is drawn here (see authBg):
+    // under the panel rather than over it, which is all the prompt's own window could do
+    StyledRect {
+        anchors.fill: parent
+        visible: authBg.hosting
+        color: Qt.alpha(Colours.palette.m3scrim, 0.45 * NotchIsland.authProg)
+    }
+
+    // NOTE(fork): the lights plugin's string along the top of the screen. Drawn here, under the frame,
+    // rather than in the festive layer: that window is only mapped once the lights are switched on,
+    // which put it over this one and the lights over the notch. Here the frame hides the wire's
+    // ends and the notch and every panel hang in front of the bulbs
+    Loader {
+        x: bar.insetLeft
+        y: bar.insetTop - 2
+        width: root.width - bar.insetLeft - bar.insetRight
+        active: GlobalConfig.plugins.lights.enabled && GlobalConfig.plugins.lights.screen && !root.hasFullscreen
+
+        sourceComponent: LightString {
+            sag: 12
+            animate: PowerSaving.animations
+        }
+    }
+
     Item {
         anchors.fill: parent
         opacity: root.surfaceColour.a
@@ -283,6 +300,24 @@ StyledWindow {
             implicitHeight: root.middleProg <= 0.01 ? 0 : bar.vertical ? root.height - bar.middleEnd + radius : bar.thickness + radius
         }
 
+        // NOTE(fork): the authentication prompt's panel, drawn with the rest so it joins the top edge
+        // and settles like they do. The prompt's own window holds the keyboard and draws what is in
+        // the panel, over this (see modules/polkit and NotchIsland.authHosted)
+        BlobRect {
+            id: authBg
+
+            // Not under a fullscreen app, where the frame is put away: the prompt draws its own then
+            readonly property bool hosting: NotchIsland.authScreen === root.screen && !root.hasFullscreen && NotchIsland.authProg > 0.001
+
+            group: blobGroup
+            x: NotchIsland.authX
+            y: NotchIsland.authY
+            implicitWidth: hosting ? NotchIsland.authWidth : 0
+            implicitHeight: hosting ? NotchIsland.authHeight : 0
+            radius: NotchIsland.authRadius
+            deformScale: (0.1 * Config.appearance.deformScale) / 10000
+        }
+
         PanelBg {
             id: dashBg
 
@@ -294,65 +329,39 @@ StyledWindow {
         PanelBg {
             id: notchBg
 
+            // NOTE(fork): stretched sideways over the side bubbles (a countdown, a stopwatch, a download,
+            // a recording) rather than each bubble having a shape of its own. Separate shapes blended
+            // together bulge wherever they meet or overlap, which ran a ripple along the bottom of the
+            // row; one shape keeps its outline even. It grows and shrinks with each bubble's prog, so
+            // they still come and go smoothly
+            readonly property real leftExt: {
+                const n = panels.notch;
+                return Math.max(0, ...[n.downloadBubble, n.recordingBubble, n.shelfBubble].map(b => b.visible ? -b.x * b.prog : 0));
+            }
+            readonly property real rightExt: {
+                const n = panels.notch;
+                return Math.max(0, ...[n.timerBubble, n.stopwatchBubble, n.buildBubble].map(b => b.visible ? (b.x + b.width - n.width) * b.prog : 0));
+            }
+
             panel: panels.notch
             deformAmount: 0.1
+
+            x: panels.notch.x + bar.insetLeft - leftExt
             y: panels.notch.bgY + bar.insetTop + root.notchShift
             // No background of its own once it sits inside the bar. It slides up into the band at full size first
             // (shrinking it on the way makes the blob renderer smooth it into a wedge under the bar)
             implicitHeight: panels.notch.inBarProg > 0.999 ? 0 : panels.notch.height
-            implicitWidth: panels.notch.inBarProg > 0.999 ? 0 : panels.notch.width
+            implicitWidth: panels.notch.inBarProg > 0.999 ? 0 : panels.notch.width + leftExt + rightExt
         }
 
-        // NOTE(fork): the notch's side bubbles (a countdown, a stopwatch, a download, a recording), drawn with
-        // the notch's own surface and left in its smin, so the gap between them closes into a neck
-        // and they read as the pill growing an arm rather than as circles parked beside it. They
-        // part and join again on their own as they come, go and open out on hover, which is the
-        // whole point of drawing them with the blob renderer instead of as rectangles.
-        //
-        // Their corners are kept out of each other's fill, though. The group packs material into
-        // the corners of shapes that are close, which between a flat-ended pill and a circle is
-        // not symmetric - it hangs a lobe under one side of the join and notches the other. Out of
-        // the fill, the two simply blend, and the join is an even waist from both sides.
-        BubbleBg {
-            id: downloadBg
+        // NOTE(fork): the dock's panel when it is attached to the frame; floating, it draws its own
+        PanelBg {
+            id: dockBg
 
-            bubble: panels.notch.downloadBubble
-            excludeCorners: [notchBg, recordingBg, shelfBg]
-        }
-
-        BubbleBg {
-            id: recordingBg
-
-            bubble: panels.notch.recordingBubble
-            excludeCorners: [notchBg, downloadBg, shelfBg]
-        }
-
-        BubbleBg {
-            id: shelfBg
-
-            bubble: panels.notch.shelfBubble
-            excludeCorners: [notchBg, downloadBg, recordingBg]
-        }
-
-        BubbleBg {
-            id: timerBg
-
-            bubble: panels.notch.timerBubble
-            excludeCorners: [notchBg, stopwatchBg, buildBg]
-        }
-
-        BubbleBg {
-            id: stopwatchBg
-
-            bubble: panels.notch.stopwatchBubble
-            excludeCorners: [notchBg, timerBg, buildBg]
-        }
-
-        BubbleBg {
-            id: buildBg
-
-            bubble: panels.notch.buildBubble
-            excludeCorners: [notchBg, timerBg, stopwatchBg]
+            panel: panels.dock
+            deformAmount: 0.1
+            implicitWidth: closed || panels.dock.floating ? 0 : panels.dock.width
+            implicitHeight: closed || panels.dock.floating ? 0 : panels.dock.height
         }
 
         PanelBg {
@@ -469,6 +478,9 @@ StyledWindow {
                     y: root.dashboardShift
                 }
             ]
+            dock.transform: Matrix4x4 {
+                matrix: dockBg.deformMatrix
+            }
             launcher.transform: [
                 Matrix4x4 {
                     matrix: launcherBg.deformMatrix
@@ -479,7 +491,6 @@ StyledWindow {
             ]
             notch.morph: root.notchMorph
             notch.transform: Translate {
-
                 y: root.notchShift
             }
             session.transform: Matrix4x4 {
@@ -532,6 +543,17 @@ StyledWindow {
         color: Colours.palette.m3primary
     }
 
+    // Screen rounding: black inverted corners drawn over the frame's edges
+    Loader {
+        anchors.fill: parent
+        asynchronous: true
+        active: Config.border.screenRounding * root.roundingScale > 0
+
+        sourceComponent: ScreenCorners {
+            radius: Config.border.screenRounding * root.roundingScale
+        }
+    }
+
     ShellState.ComponentRef {
         screen: root.screen
         slot: "rootWindow"
@@ -565,34 +587,40 @@ StyledWindow {
     // The shape also reaches back under whatever it stands beside, far enough that the two are
     // drawn as one surface rather than as two shapes pinched together at a waist. Only the shape
     // reaches: the bubble's content stays where it is, so the ring is never pushed into the clock.
-    component BubbleBg: BlobRect {
-        required property Item bubble
+    // NOTE(fork): which screen's drawers window draws the authentication prompt's panel, and what the
+    // prompt needs back from it to sit in that panel (see NotchIsland.authHosted)
+    Binding {
+        target: NotchIsland
+        property: "authHosted"
+        value: !root.hasFullscreen
+        when: NotchIsland.authScreen === root.screen
+    }
 
-        readonly property real w: bubble.width * bubble.prog
-        readonly property real h: bubble.height * bubble.prog
-        // Towards the notch, which is rightwards for the bubble standing on its left
-        readonly property real reach: Tokens.spacing.extraLarge * bubble.prog
+    Binding {
+        target: NotchIsland
+        property: "authInsetTop"
+        value: bar.insetTop
+        when: NotchIsland.authScreen === root.screen
+    }
 
-        group: blobGroup
-        x: panels.notch.x + bubble.x + bar.insetLeft + (bubble.width - w) / 2 - (bubble.mirrored ? 0 : reach)
-        y: panels.notch.bgY + bubble.y + bar.insetTop + root.notchShift + (bubble.height - h) / 2
-        implicitWidth: w + reach
-        implicitHeight: h
-        radius: h / 2
-        deformScale: (0.1 * Config.appearance.deformScale) / 10000
+    Binding {
+        target: NotchIsland
+        property: "authDeform"
+        value: authBg.deformMatrix
+        when: authBg.hosting
     }
 
     component PanelBg: BlobRect {
         required property Item panel
         property real deformAmount: 0.15
-
-        group: blobGroup
-        x: panel.x + bar.insetLeft
-        y: panel.y + bar.insetTop
         // A closed panel has no shape at all: it is parked just past the screen edge, which with a thin frame is
         // invisible but with a tall bar puts it inside the bar, where it shows up as a faint box the size of the panel
 
         readonly property bool closed: (panel.offsetScale ?? 0) >= 0.999
+
+        group: blobGroup
+        x: panel.x + bar.insetLeft
+        y: panel.y + bar.insetTop
         implicitWidth: closed ? 0 : panel.width
         implicitHeight: closed ? 0 : panel.height
         radius: Tokens.rounding.extraLarge

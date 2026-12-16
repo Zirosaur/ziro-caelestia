@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Caelestia.Config
 import Caelestia.Services
 import qs.components
@@ -62,7 +63,17 @@ Item {
 
     // No tiled windows cover this monitor's desktop (floating ones leave it visible), same rule as the desktop widgets
     readonly property var monitor: Hypr.monitorFor(screen)
-    readonly property bool emptyWorkspace: monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true
+    // NOTE(fork): from the monitor and window lists polled straight off Hyprland below, while they
+    // are in. Quickshell's own Hyprland state is no use on 0.57: workspaces read as id -1, windows
+    // opened since startup are dropped as being on an untracked workspace, and a monitor has no
+    // active workspace or toplevels at all - so a desk of floating windows read as empty, or as
+    // tiled, and the notch neither stepped aside for them nor polled to find out
+    readonly property bool emptyWorkspace: {
+        const wsId = root.hyprMon?.activeWorkspace?.id;
+        if (root.clientsKnown && wsId !== undefined)
+            return root.clients.every(o => o.workspace?.id !== wsId || !o.mapped || o.hidden || o.floating);
+        return monitor?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true;
+    }
 
     // NOTE(fork): on a workspace with only floating windows the notch hangs below the top edge,
     // and a floating window dragged up there ends up with the notch sitting over its tab strip or
@@ -71,25 +82,65 @@ Item {
     // would otherwise bring it straight back and flicker
     property real coverW
     property real coverH
+    // The bubbles' reach either side and the centring shift that went with that size
+    property real coverL
+    property real coverR
+    property real coverShift
+
+    // Where the notch hangs when it is out, from the size it was last shown at (the same rule as
+    // hangX, which follows the live size and so moves while it is hidden)
+    readonly property real coverLeft: (barRef?.insetLeft ?? 0) + (Config.notch.align === PanelAlign.Start ? 0 : Config.notch.align === PanelAlign.End ? parent.width - coverW : (parent.width - coverW) / 2 + (barRef ? (barRef.insetRight - barRef.insetLeft) / 2 : 0) + coverShift)
 
     readonly property bool coveredByFloating: {
-        const mon = monitor;
-        const wins = mon?.activeWorkspace?.toplevels?.values ?? [];
-        if (!emptyWorkspace || !mon || wins.length === 0 || coverW <= 0)
+        // Never from under the pointer: something being hovered is plainly in view
+        if (root.pillHovered)
+            return false;
+        const mon = root.hyprMon;
+        const wsId = mon?.activeWorkspace?.id;
+        if (!emptyWorkspace || !mon || wsId === undefined || coverW <= 0)
             return false;
         // In the monitor's own coordinates: the panels sit inside the bar's insets
-        const left = (barRef?.insetLeft ?? 0) + hangX;
-        const right = left + coverW;
+        // The bubbles either side count too: a window over one of them is over the notch
+        const left = coverLeft - coverL;
+        const right = coverLeft + coverW + coverR;
         const bottom = (barRef?.insetTop ?? 0) + coverH;
-        return wins.some(t => {
-            const o = t.lastIpcObject;
-            if (!o?.at || !o?.size || o.hidden)
+        return clients.some(o => {
+            if (o.workspace?.id !== wsId || o.hidden || !o.mapped || !o.at || !o.size)
                 return false;
             const x = o.at[0] - mon.x;
             const y = o.at[1] - mon.y;
             return x < right && x + o.size[0] > left && y < bottom && y + o.size[1] > 0;
         });
     }
+
+    // NOTE(fork): every window's live geometry, read straight off Hyprland's request socket. The
+    // toplevels' lastIpcObject is no use here: Hyprland sends no event while a window is dragged or
+    // resized, nor when the drag ends, so it holds wherever a window last was at some unrelated
+    // refresh. One small round trip, no process spawned; fast while anything is moving so the notch
+    // gets out of the way the moment a window crosses it, relaxed while everything sits still, and
+    // not at all unless the notch is out on a workspace that has windows on it
+    readonly property bool notchEnabled: Config.notch.enabled
+    // Not gated on anything Quickshell says about the workspace (see emptyWorkspace): the lists
+    // polled here are the only reliable word on it. Slower while there is nothing on the desk to
+    // cover the notch, or a tiled window fills it anyway
+    // NOTE(fork): the dock reads these lists too (see modules/dock/Wrapper.qml), so they are polled
+    // while it is on whether or not the notch is
+    readonly property bool pollClients: notchEnabled || DockPrefs.enabled
+    property var clients: []
+    property bool clientsKnown
+    // This screen's entry in Hyprland's monitor list: its position and active workspace
+    property var hyprMon: null
+    // Which of the two lists the socket is fetching: the monitors, then the windows
+    property bool fetchingMonitors: true
+    property string clientsSig
+    property string clientsBuf
+
+    // NOTE(fork): checked again the moment anything that changes the answer happens, rather than
+    // waiting for the next poll: switching workspace, a window opening, closing, moving to another
+    // workspace or floating. The poll is slow (a second) while there is nothing on the desk to cover
+    // the notch, which left it that long to come out on an empty workspace or to get out of the
+    // way on a busy one. Only the event's name is used, which Hyprland still sends right on 0.57
+    property bool refreshPending
 
     // The bar's own active-window title sits in the same top-centre spot the notch does, so
     // having both up at once on a workspace with windows would just overlap - this only ever
@@ -102,34 +153,34 @@ Item {
     // On a side bar it no longer morphs into the bar with windows open (it just hangs below the top edge like the empty-
     // workspace state), so standing there persistently would be a permanent floating pill rather than something that
     // read as tucked away - a side bar only gets the brief track-change pill there instead (see trackActive)
-    readonly property bool wanted: emptyWorkspace ? root.Config.notch.showOnEmptyWorkspace : (!(root.barRef?.vertical ?? false) && root.Config.notch.showWithWindows && !root.barActiveWindowShown)
+    readonly property bool wanted: emptyWorkspace ? Config.notch.showOnEmptyWorkspace : (!(root.barRef?.vertical ?? false) && Config.notch.showWithWindows && !root.barActiveWindowShown)
     // Whether the standing notch has music to show
-    readonly property bool musicShown: root.Config.notch.showMusic && root.hasRecent
+    readonly property bool musicShown: Config.notch.showMusic && root.hasRecent
     // NOTE(fork): a countdown stands beside the clock for as long as it has something left to
     // count, or has rung and not been dismissed (see services/CountdownTimer.qml)
-    readonly property bool timerShown: root.Config.notch.showTimer && CountdownTimer.active
+    readonly property bool timerShown: Config.notch.showTimer && CountdownTimer.active
     // NOTE(fork): and a stopwatch stands beside it, on the same switch - they are the same panel's
     // two clocks, and nobody wants one of them in the notch and not the other
-    readonly property bool stopwatchShown: root.Config.notch.showTimer && Stopwatch.active
+    readonly property bool stopwatchShown: Config.notch.showTimer && Stopwatch.active
     // NOTE(fork): a browser or Steam download in flight (see services/downloads.cpp). Unlike the
     // clock and the timer this does not wait for the notch to be wanted on the workspace: a
     // download is a thing happening now with an end to it, and on a side bar (or with the standing
     // notch turned off for workspaces that have windows) there would otherwise be nowhere it could
     // ever appear. It brings the notch down on its own for as long as it runs, like an activity.
-    readonly property bool downloadsShown: root.Config.notch.showDownloads && Downloads.busy && emptyWorkspace
+    readonly property bool downloadsShown: Config.notch.showDownloads && Downloads.busy && emptyWorkspace
     // NOTE(fork): a screen recording in progress, on the same terms as a download: it brings the
     // notch down on its own while it runs, and the bar shows it instead whenever the notch cannot
-    readonly property bool recordingShown: root.Config.notch.showRecording && Recorder.running && emptyWorkspace
-    readonly property bool persistent: wanted && (root.Config.notch.showClock || musicShown || timerShown || stopwatchShown)
+    readonly property bool recordingShown: Config.notch.showRecording && Recorder.running && emptyWorkspace
+    readonly property bool persistent: wanted && (Config.notch.showClock || musicShown || timerShown || stopwatchShown)
     // Whether the notch is standing in for the clock, so the bar can drop its own (not while a
     // floating window has pushed it out of the way - the bar takes these back then)
-    readonly property bool showsClock: root.Config.notch.enabled && wanted && root.Config.notch.showClock && !coveredByFloating
+    readonly property bool showsClock: Config.notch.enabled && wanted && Config.notch.showClock && !coveredByFloating
     // NOTE(fork): and the same for the countdown, so the ring is in one place rather than two
-    readonly property bool showsTimer: root.Config.notch.enabled && wanted && root.Config.notch.showTimer && !coveredByFloating
+    readonly property bool showsTimer: Config.notch.enabled && wanted && Config.notch.showTimer && !coveredByFloating
     // NOTE(fork): and the same for the download ring, so the bar has it whenever the notch does not
-    readonly property bool showsDownloads: root.Config.notch.enabled && root.downloadsShown && !coveredByFloating
+    readonly property bool showsDownloads: Config.notch.enabled && root.downloadsShown && !coveredByFloating
     // NOTE(fork): and the same for the recording dot
-    readonly property bool showsRecording: root.Config.notch.enabled && root.recordingShown && !coveredByFloating
+    readonly property bool showsRecording: Config.notch.enabled && root.recordingShown && !coveredByFloating
 
     // The brief pill after a track change,
     readonly property bool trackActive: root.playing && shown
@@ -138,11 +189,11 @@ Item {
     // for a moment, and brings it down wherever it is rather than only where the standing notch is
     // wanted, so something whose only showing is the island is not lost on a workspace the
     // standing notch is turned off for. See services/NotchIsland.qml.
-    readonly property bool activityShown: root.Config.notch.enabled && NotchIsland.hasActivity
+    readonly property bool activityShown: Config.notch.enabled && NotchIsland.hasActivity
 
     // The authentication prompt is a panel of its own, drawn where the notch would be (it has to
     // hold the keyboard, which the drawers window cannot), so the notch steps out of its way
-    readonly property bool shouldBeActive: root.Config.notch.enabled && (persistent || trackActive || activityShown || downloadsShown || recordingShown || shelfShown || buildShown) && !screenState.dashboard && !screenState.launcher && !NotchIsland.authActive && (!coveredByFloating || activityShown || shelfCalled || buildCalled)
+    readonly property bool shouldBeActive: Config.notch.enabled && (persistent || trackActive || activityShown || downloadsShown || recordingShown || shelfShown || buildShown) && !screenState.dashboard && !screenState.launcher && !NotchIsland.authActive && (!coveredByFloating || activityShown || shelfCalled || buildCalled)
     property real offsetScale: shouldBeActive ? 0 : 1
 
     // NOTE(fork): an activity pulls the notch back out of the bar band (see inBarProg below) for as
@@ -168,7 +219,7 @@ Item {
     // NOTE(fork): the compact pill names the track while the pointer is over it, so it has to be
     // able to see the pointer then as well - but only while there is a name to bring out, so with
     // the compact look off (or nothing playing) it stays out of the way of what is under it
-    readonly property bool takesPointer: root.hasMarks || (root.Config.notch.compact && (root.musicShown || root.trackActive))
+    readonly property bool takesPointer: root.hasMarks || (Config.notch.compact && (root.musicShown || root.trackActive))
 
     // The pointer over the pill, which the pill names the track by. Watched here rather than in the
     // pill so that the width below can be left alone while it happens: the name coming out is what
@@ -204,7 +255,17 @@ Item {
     // so with a bar down one side the middle of what is left sits half the bar's width off the
     // middle of the screen, and the notch hung there. Start and End still go to the edges of the
     // area they are in
-    readonly property real hangX: root.Config.notch.align === PanelAlign.Start ? 0 : root.Config.notch.align === PanelAlign.End ? parent.width - width : (parent.width - width) / 2 + (barRef ? (barRef.insetRight - barRef.insetLeft) / 2 : 0)
+    readonly property real hangX: Config.notch.align === PanelAlign.Start ? 0 : Config.notch.align === PanelAlign.End ? parent.width - width : (parent.width - width) / 2 + (barRef ? (barRef.insetRight - barRef.insetLeft) / 2 : 0) + groupShift
+
+    // NOTE(fork): how far the side bubbles reach out either side of the pill, once they are in
+    readonly property real leftExtTarget: (downloadBubble.shown ? downloadBubble.width + downloadBubble.gap : 0) + (recordingBubble.shown ? recordingBubble.width + recordingBubble.gap : 0) + (shelfBubble.shown ? shelfBubble.width + shelfBubble.gap : 0)
+    readonly property real rightExtTarget: (timerBubble.shown ? timerBubble.width + timerBubble.gap : 0) + (stopwatchBubble.shown ? stopwatchBubble.width + stopwatchBubble.gap : 0) + (buildBubble.shown ? buildBubble.width + buildBubble.gap : 0)
+    // Centred, it is the whole row - bubbles and pill together - that sits in the middle, not the
+    // pill with the bubbles hung off one side of it: a recording on its own put everything left of
+    // centre, and further still once the bubble opened out under the pointer. Eased as bubbles
+    // come, go and open, but not while the notch is hidden or on its way in, so it arrives already
+    // in its place rather than sliding sideways as it lands
+    property real groupShift: Config.notch.align === PanelAlign.Start || Config.notch.align === PanelAlign.End ? 0 : (leftExtTarget - rightExtTarget) / 2
 
     readonly property real hangY: (-height - 5) * offsetScale
     // Centre of the bar band on a vertical bar: across its thickness, and halfway along the screen
@@ -217,13 +278,47 @@ Item {
     // content into the band
     readonly property real bgY: onVerticalBar ? (-height - 5) * (1 - (1 - offsetScale) * (1 - inBarProg)) : y
 
-    onWidthChanged: {
-        if (width > 0 && inBarProg < 0.001)
-            coverW = width;
+    // Only taken while it is fully out at its resting size: mid-animation, grown into a
+    // notification, or opened out under the pointer to show the track, the size is not the spot
+    // it hangs in. Hovered, the wider pill overlapped a window beside it and hid from under the
+    // pointer; it settles back to its resting width (and is measured again) once the pointer leaves
+    function captureCover(): void {
+        if (width <= 0 || height <= 0 || inBarProg >= 0.001 || offsetScale > 0.001 || activityShown || pillHovered)
+            return;
+        // A bubble opened out under the pointer is no more its resting size than the pill is
+        if (downloadBubble.expanded || recordingBubble.expanded || shelfBubble.expanded || timerBubble.expanded || stopwatchBubble.expanded || buildBubble.expanded)
+            return;
+        coverW = width;
+        coverH = height;
+        coverL = leftExtTarget;
+        coverR = rightExtTarget;
+        coverShift = Config.notch.align === PanelAlign.Start || Config.notch.align === PanelAlign.End ? 0 : (leftExtTarget - rightExtTarget) / 2;
     }
-    onHeightChanged: {
-        if (height > 0 && inBarProg < 0.001)
-            coverH = height;
+
+    function refreshNow(): void {
+        if (!root.pollClients)
+            return;
+        if (hyprSock.connected) {
+            // Mid-request: go again as soon as this one is in, so it reads the new state
+            root.refreshPending = true;
+            return;
+        }
+        root.fetchingMonitors = true;
+        hyprSock.connected = true;
+        clientPoll.restart();
+    }
+
+    onLeftExtTargetChanged: captureCover()
+    onRightExtTargetChanged: captureCover()
+
+    onWidthChanged: captureCover()
+    onHeightChanged: captureCover()
+    onOffsetScaleChanged: captureCover()
+
+    onPollClientsChanged: if (!pollClients) {
+        clients = [];
+        clientsKnown = false;
+        hyprMon = null;
     }
 
     visible: offsetScale < 1
@@ -244,10 +339,95 @@ Item {
 
     opacity: 1 - offsetScale
 
+    Socket {
+        id: hyprSock
+
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hypr/${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}/.socket.sock`
+        parser: SplitParser {
+            splitMarker: ""
+            onRead: data => {
+                root.clientsBuf += data;
+                let list;
+                // The answer can come in more than one piece; it is whole once it parses
+                try {
+                    list = JSON.parse(root.clientsBuf);
+                } catch (e) {
+                    return;
+                }
+                // Closed from this end once the answer is in, before Hyprland closes it, which
+                // would otherwise log a warning on every poll
+                hyprSock.connected = false;
+                root.clientsBuf = "";
+                if (!Array.isArray(list))
+                    return;
+                // One request per connection: the monitors first, then straight on to the windows
+                if (root.fetchingMonitors) {
+                    root.hyprMon = list.find(m => m.name === root.screen?.name) ?? null;
+                    root.fetchingMonitors = false;
+                    Qt.callLater(() => hyprSock.connected = true);
+                    return;
+                }
+                root.fetchingMonitors = true;
+                const sig = list.map(c => `${c.address}${c.at}${c.size}${c.workspace?.id}${c.hidden}${c.floating}${c.mapped}`).join();
+                const moved = sig !== root.clientsSig;
+                if (moved) {
+                    root.clientsSig = sig;
+                    root.clients = list;
+                }
+                root.clientsKnown = true;
+                const wsId = root.hyprMon?.activeWorkspace?.id;
+                const busy = list.some(c => c.workspace?.id === wsId && c.mapped && !c.hidden);
+                clientPoll.interval = moved ? 40 : busy && (root.emptyWorkspace || DockPrefs.enabled) ? 250 : 1000;
+                if (root.refreshPending) {
+                    root.refreshPending = false;
+                    Qt.callLater(() => root.refreshNow());
+                }
+            }
+        }
+        onConnectedChanged: {
+            if (!connected)
+                return;
+            root.clientsBuf = "";
+            write(root.fetchingMonitors ? "j/monitors" : "j/clients");
+            flush();
+        }
+    }
+
+    Connections {
+        function onRawEvent(event: HyprlandEvent): void {
+            const n = event.name;
+            if (["workspace", "workspacev2", "focusedmon", "focusedmonv2", "openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode", "activespecial", "activespecialv2", "fullscreen"].includes(n))
+                root.refreshNow();
+        }
+
+        target: Hyprland
+    }
+
+    Timer {
+        id: clientPoll
+
+        running: root.pollClients
+        interval: 250
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (!hyprSock.connected)
+                hyprSock.connected = true;
+        }
+    }
+
+    Behavior on groupShift {
+        enabled: root.offsetScale < 0.001
+
+        Anim {
+            type: Anim.DefaultSpatial
+        }
+    }
+
     // Hyprland sends nothing while a floating window is dragged or resized, so its position is
     // only known again on the next window event - polled lightly while it could matter
     Timer {
-        running: root.Config.notch.enabled && root.emptyWorkspace && (root.monitor?.activeWorkspace?.toplevels?.values.length ?? 0) > 0
+        running: Config.notch.enabled && root.emptyWorkspace && (root.monitor?.activeWorkspace?.toplevels?.values.length ?? 0) > 0
         interval: 1000
         repeat: true
         onTriggered: Hyprland.refreshToplevels()
@@ -264,7 +444,7 @@ Item {
     // as long as it is held), so it is only held this way on mains power. On battery the pill's own placeholder
     // pattern covers the first moments, and the analyser starts when a pill with a visualiser actually appears.
     ServiceRef {
-        service: root.Config.notch.enabled && root.playing && (!PowerSaving.onBattery || GlobalConfig.general.battery.powerManagement.notchVisualiserOnBattery) && !PowerSaving.pauseVisualisers && PowerSaving.animations ? Audio.cava : null
+        service: Config.notch.enabled && root.playing && (!PowerSaving.onBattery || GlobalConfig.general.battery.powerManagement.notchVisualiserOnBattery) && !PowerSaving.pauseVisualisers && PowerSaving.animations ? Audio.cava : null
     }
 
     Behavior on rotation {
@@ -272,7 +452,10 @@ Item {
     }
 
     Behavior on offsetScale {
-        Anim {}
+        // Gets out of a window's way quickly rather than at its usual leisurely pace
+        Anim {
+            type: root.coveredByFloating ? Anim.FastSpatial : Anim.DefaultSpatial
+        }
     }
 
     Behavior on activityPop {
@@ -291,7 +474,9 @@ Item {
         // the text hanging off the edge of the background on the way out, and on the way back in a
         // gap beside the name - the background is still catching up while the name has gone. The
         // reveal is what sizes the pill for the whole of it, not just while the pointer is over it
-        enabled: !root.morphing && !(root.Config.notch.compact && (root.pillHovered || (content.item?.trackProg ?? 0) > 0))
+        // NOTE(fork): nor while it is hidden or on its way in: the content reloads as it comes back,
+        // and the width growing back while it slid in carried it sideways as it landed
+        enabled: !root.morphing && root.offsetScale < 0.001 && !(Config.notch.compact && (root.pillHovered || (content.item?.trackProg ?? 0) > 0))
 
         Anim {}
     }
@@ -559,8 +744,8 @@ Item {
             allowLive: root.visualiserLive
             playing: root.playing
             trackChanged: root.trackActive
-            showMedia: root.hasRecent && (root.trackActive || (root.persistent && root.Config.notch.showMusic))
-            showClock: (root.persistent || root.downloadsShown || root.recordingShown || root.shelfShown || root.buildShown) && root.Config.notch.showClock
+            showMedia: root.hasRecent && (root.trackActive || (root.persistent && Config.notch.showMusic))
+            showClock: (root.persistent || root.downloadsShown || root.recordingShown || root.shelfShown || root.buildShown) && Config.notch.showClock
             activity: root.activityShown ? NotchIsland.activity : ""
             compact: root.inBarProg > 0.5
             hovered: root.pillHovered

@@ -629,7 +629,8 @@ Singleton {
                 {
                     id: "rings",
                     name: Tr.tr("Rings"),
-                    height: 5
+                    // The rings with their name and reset time under each come to six cells
+                    height: 6
                 }
             ]
         },
@@ -665,6 +666,31 @@ Singleton {
                     id: "history",
                     name: Tr.tr("Recent builds"),
                     height: 6
+                }
+            ]
+        },
+        {
+            // NOTE(fork): a countdown to Christmas Day (modules/background/widgets/ChristmasCard.qml)
+            id: "christmas",
+            name: Tr.tr("Christmas countdown"),
+            icon: "park",
+            types: [
+                {
+                    id: "countdown",
+                    name: Tr.tr("Countdown · days to go"),
+                    height: 5,
+                    width: 5
+                },
+                {
+                    id: "advent",
+                    name: Tr.tr("Advent · live countdown and calendar"),
+                    height: 6
+                },
+                {
+                    id: "strip",
+                    name: Tr.tr("Strip"),
+                    height: 2,
+                    width: 7
                 }
             ]
         },
