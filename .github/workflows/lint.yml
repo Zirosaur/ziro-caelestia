@@ -97,6 +97,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          cd "$GITHUB_WORKSPACE"
 
           lexim version
 
