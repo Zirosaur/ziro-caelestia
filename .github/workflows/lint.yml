@@ -94,6 +94,7 @@ jobs:
           fetch-depth: 0
 
       - name: Lint changed QML files
+        shell: bash
         run: |
           set -uo pipefail
 
