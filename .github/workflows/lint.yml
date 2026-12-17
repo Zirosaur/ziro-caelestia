@@ -101,13 +101,8 @@ jobs:
 
           lexim version
 
-          echo "== Git runner diagnostics =="
-          echo "GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-<unset>}"
-          echo "PWD=$(pwd)"
-          command -v git
-          git --version
-          git rev-parse --show-toplevel
-          git status --short
+          # The lint container may run as a different UID than checkout.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
           # Same diff as the changed-files job: the PR base for a pull request,
           # the pushed range for a push
