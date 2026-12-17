@@ -34,6 +34,11 @@ PageBase {
             nightLight: Tr.tr("Night light"),
             vpn: Tr.tr("VPN")
         })
+    // NOTE(fork): the phone card belongs to the phone integration plugin, so it is only listed here
+    // while that is installed (which is the card being on). The list's rows are the order entries
+    // left after that, so their indices are turned back into the order list's own for every edit
+    readonly property var cardRows: Config.utilities.cards.order.values.filter(c => c.id !== "phoneShare" || root.isCardOn(c.id))
+
     function isCardOn(id: string): bool {
         return Config.utilities.cards[id] ?? false;
     }
@@ -41,11 +46,6 @@ PageBase {
     function setCardOn(id: string, on: bool): void {
         GlobalConfig.utilities.cards[id] = on;
     }
-
-    // NOTE(fork): the phone card belongs to the phone integration plugin, so it is only listed here
-    // while that is installed (which is the card being on). The list's rows are the order entries
-    // left after that, so their indices are turned back into the order list's own for every edit
-    readonly property var cardRows: Config.utilities.cards.order.values.filter(c => c.id !== "phoneShare" || root.isCardOn(c.id))
 
     function cardIndex(row: int): int {
         return Config.utilities.cards.order.values.indexOf(root.cardRows[row]);
@@ -68,11 +68,18 @@ PageBase {
 
         ToggleRow {
             first: true
-            last: true
             text: Tr.trCtx("Enabled", "toggle label")
             subtext: Tr.tr("Show the utilities panel")
             checked: Config.utilities.enabled
             onToggled: GlobalConfig.utilities.enabled = checked
+        }
+
+        ToggleRow {
+            last: true
+            text: Tr.tr("Show on hover")
+            subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
+            checked: Config.utilities.showOnHover
+            onToggled: GlobalConfig.utilities.showOnHover = checked
         }
 
         // Layout

@@ -38,12 +38,6 @@ CustomMouseArea {
     // editor would put it straight back, and the two would fight over it (and over the dashboard's
     // edit mode, which closing it ends)
     readonly property string deskHeld: screenState.deskEdit ? screenState.deskEditPanel : ""
-
-    function setPanel(name: string, value: bool): void {
-        if (!value && root.deskHeld === (name === "bar" ? "taskbar" : name))
-            return;
-        root.screenState[name] = value;
-    }
     property bool osdShortcutActive
     property bool utilitiesShortcutActive
 
@@ -60,6 +54,16 @@ CustomMouseArea {
     // otherwise a sidebar opened by keybind while the pointer is elsewhere would close itself on
     // the very next mouse move
     property bool sidebarHoverActive
+    // NOTE(fork): a sidebar opened some other way (a touchpad swipe, a keybind) goes away like a
+    // hovered one too, but only once the pointer has been over it: then leaving it closes it. Left
+    // alone, never touched by the pointer, it stays open as before
+    property bool sidebarLeaveArmed
+
+    function setPanel(name: string, value: bool): void {
+        if (!value && root.deskHeld === (name === "bar" ? "taskbar" : name))
+            return;
+        root.screenState[name] = value;
+    }
 
     // The panel a point in a corner is set to open, or None if it is in no corner, the shell is
     // showing a fullscreen window, or the panel the corner names is switched off
@@ -78,6 +82,9 @@ CustomMouseArea {
         if (action === HotCornerAction.Overview && !Config.overview.enabled)
             return HotCornerAction.None;
         if (action === HotCornerAction.Sidebar && !Config.sidebar.enabled)
+            return HotCornerAction.None;
+        // NOTE(fork): the scanner is a plugin, so its corner only acts while the plugin is on
+        if (action === HotCornerAction.Qr && !GlobalConfig.plugins.qrScan.enabled)
             return HotCornerAction.None;
 
         return action;
@@ -298,37 +305,6 @@ CustomMouseArea {
         }
     }
 
-    // Short dwell, so brushing past a corner doesn't open anything. Stopped again as soon as the
-    // pointer leaves, which is what `armedAction` being reset to None stands for
-    Timer {
-        id: hotCornerTimer
-
-        interval: 150
-        onTriggered: {
-            switch (root.armedAction) {
-            case HotCornerAction.Overview:
-                root.screenState.overview = true;
-                break;
-            case HotCornerAction.Sidebar:
-                root.sidebarCornerActive = true;
-                root.setPanel("sidebar", true);
-                break;
-            case HotCornerAction.Screenshot:
-                ShellState.openScreenshot(false);
-                break;
-            case HotCornerAction.Ocr:
-                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/ocr.sh`]);
-                break;
-            case HotCornerAction.Lens:
-                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/lens.sh`, ...GlobalConfig.general.apps.browser]);
-                break;
-            case HotCornerAction.ColourPicker:
-                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/colourpicker.sh`]);
-                break;
-            }
-        }
-    }
-
     anchors.fill: parent
 
     acceptedButtons: fullscreen ? Qt.NoButton : Qt.AllButtons
@@ -341,6 +317,7 @@ CustomMouseArea {
         if (!containsMouse) {
             root.armedAction = HotCornerAction.None;
             hotCornerTimer.stop();
+            root.panels.dock.edgeHovered = false;
 
             // Only hide if not activated by shortcut
             if (!osdShortcutActive) {
@@ -365,7 +342,7 @@ CustomMouseArea {
             // A corner or hover trigger that pulled the sidebar out lets it go again the same way,
             // as once the pointer is off the drawer window no further movement reaches this area.
             // One opened some other way (a keybind) stays open regardless of where the pointer is.
-            if (root.sidebarHoverActive || root.sidebarCornerActive)
+            if (root.sidebarHoverActive || root.sidebarCornerActive || root.sidebarLeaveArmed)
                 root.setPanel("sidebar", false);
         }
     }
@@ -401,13 +378,14 @@ CustomMouseArea {
 
         if (panels.sidebar.offsetScale === 1) {
             // Show osd on hover
-            const showOsd = inSidePanel(panels.osdWrapper, panels.osdLeft, x, y);
+            const inOsdArea = inSidePanel(panels.osdWrapper, panels.osdLeft, x, y);
+            const showOsd = inOsdArea && (Config.osd.showOnHover || screenState.osd);
 
             // Always update visibility based on hover if not in shortcut mode
             if (!osdShortcutActive) {
                 screenState.osd = showOsd;
                 root.panels.osd.hovered = showOsd;
-            } else if (showOsd) {
+            } else if (inOsdArea) {
                 // If hovering over OSD area while in shortcut mode, transition to hover control
                 osdShortcutActive = false;
                 root.panels.osd.hovered = true;
@@ -442,13 +420,14 @@ CustomMouseArea {
             }
         } else {
             // Show osd on hover
-            const showOsd = outOfSidebar(x, panels.osdLeft) && inSidePanel(panels.osdWrapper, panels.osdLeft, x, y);
+            const inOsdArea = outOfSidebar(x, panels.osdLeft) && inSidePanel(panels.osdWrapper, panels.osdLeft, x, y);
+            const showOsd = inOsdArea && (Config.osd.showOnHover || screenState.osd);
 
             // Always update visibility based on hover if not in shortcut mode
             if (!osdShortcutActive) {
                 screenState.osd = showOsd;
                 root.panels.osd.hovered = showOsd;
-            } else if (showOsd) {
+            } else if (inOsdArea) {
                 // If hovering over OSD area while in shortcut mode, transition to hover control
                 osdShortcutActive = false;
                 root.panels.osd.hovered = true;
@@ -481,6 +460,16 @@ CustomMouseArea {
                 }
             }
 
+            // NOTE(fork): opened some other way, it is armed once the pointer is over it and closes
+            // as the pointer leaves (see sidebarLeaveArmed)
+            if (screenState.sidebar && !root.sidebarHoverActive && !root.sidebarCornerActive && !pressed) {
+                const inSidebarArea = inRestingSidePanel(panels.sidebar, panels.stackLeft, x, y) || (panels.sessionWithStack && inRestingSidePanel(panels.sessionWrapper, panels.sessionLeft, x, y)) || inRestingSidePanel(panels.utilities, panels.stackLeft, x, y);
+                if (inSidebarArea)
+                    root.sidebarLeaveArmed = true;
+                else if (root.sidebarLeaveArmed)
+                    root.setPanel("sidebar", false);
+            }
+
             // Hide sidebar on drag
             if (pressed && inSidePanel(panels.sidebar, panels.stackLeft, dragStart.x, 0) && inward(dragX, panels.stackLeft) < -Config.sidebar.dragThreshold)
                 root.setPanel("sidebar", false);
@@ -498,6 +487,10 @@ CustomMouseArea {
             else if (launcherDrag < -Config.launcher.dragThreshold)
                 screenState.launcher = false;
         }
+
+        // NOTE(fork): the dock comes up while the pointer is at the bottom edge below it; once it is up
+        // its own hover keeps it there (see modules/dock/Wrapper.qml)
+        panels.dock.edgeHovered = DockPrefs.enabled && !pressed && y >= height - Math.max(Config.border.minThickness, bar.insetBottom) - 2 && withinPanelWidth(panels.dock, x, y);
 
         // Show dashboard on hover
         const showDashboard = Config.dashboard.showOnHover && inEdgePanel(panels.dashboard, panels.dashboard.atTop, x, y);
@@ -520,7 +513,7 @@ CustomMouseArea {
         }
 
         // Show utilities on hover. Not while a full-height sidebar is covering the space they would open in
-        const showUtilities = inBottomPanel(panels.utilities, x, y, true) && !(Config.sidebar.fullHeight && screenState.sidebar);
+        const showUtilities = Config.utilities.showOnHover && inBottomPanel(panels.utilities, x, y, true) && !(Config.sidebar.fullHeight && screenState.sidebar);
 
         // Always update visibility based on hover if not in shortcut mode
         if (!utilitiesShortcutActive) {
@@ -563,6 +556,42 @@ CustomMouseArea {
         }
 
         root.popoutLast = Qt.point(x, y);
+    }
+
+    // Short dwell, so brushing past a corner doesn't open anything. Stopped again as soon as the
+    // pointer leaves, which is what `armedAction` being reset to None stands for
+    Timer {
+        id: hotCornerTimer
+
+        interval: 150
+        onTriggered: {
+            switch (root.armedAction) {
+            case HotCornerAction.Overview:
+                root.screenState.overview = true;
+                break;
+            case HotCornerAction.Sidebar:
+                root.sidebarCornerActive = true;
+                root.setPanel("sidebar", true);
+                break;
+            case HotCornerAction.Screenshot:
+                ShellState.openScreenshot(false);
+                break;
+            case HotCornerAction.Ocr:
+                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/ocr.sh`]);
+                break;
+            case HotCornerAction.Lens:
+                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/lens.sh`, ...GlobalConfig.general.apps.browser]);
+                break;
+            case HotCornerAction.ColourPicker:
+                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/colourpicker.sh`]);
+                break;
+            case HotCornerAction.Qr: {
+                const open = GlobalConfig.plugins.qrScan.action === QrScanAction.Open;
+                Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/qrscan.sh`, ...(open ? ["open"] : [])]);
+                break;
+            }
+            }
+        }
     }
 
     // Open utilities while files are dragged over it, so they can be dropped on the phone share card.
@@ -687,9 +716,14 @@ CustomMouseArea {
         function onOsdChanged() {
             if (root.screenState.osd) {
                 // OSD became visible, immediately check if this should be shortcut mode
-                const inOsdArea = root.inSidePanel(root.panels.osdWrapper, root.panels.osdLeft, root.mouseX, root.mouseY);
-                if (!inOsdArea) {
+                // If showOnHover is disabled, the OSD was opened by a non-hover trigger
+                if (!Config.osd.showOnHover) {
                     root.osdShortcutActive = true;
+                } else {
+                    const inOsdArea = root.inSidePanel(root.panels.osdWrapper, root.panels.osdLeft, root.mouseX, root.mouseY);
+                    if (!inOsdArea) {
+                        root.osdShortcutActive = true;
+                    }
                 }
             } else {
                 // OSD hidden, clear shortcut flag
@@ -704,13 +738,15 @@ CustomMouseArea {
                 root.sidebarCornerActive = false;
                 root.sidebarHoverActive = false;
             }
+            // Opened (or closed) afresh: not armed until the pointer is over it this time
+            root.sidebarLeaveArmed = false;
         }
 
         function onUtilitiesChanged() {
             if (root.screenState.utilities) {
                 // Utilities became visible, immediately check if this should be shortcut mode
-                const inUtilitiesArea = root.inBottomPanel(root.panels.utilities, root.mouseX, root.mouseY);
-                if (!inUtilitiesArea) {
+                const inUtilitiesArea = root.inBottomPanel(root.panels.utilities, root.mouseX, root.mouseY, true);
+                if (!root.Config.utilities.showOnHover || !inUtilitiesArea) {
                     root.utilitiesShortcutActive = true;
                 }
             } else {

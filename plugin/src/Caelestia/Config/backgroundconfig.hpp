@@ -143,6 +143,11 @@ class DesktopWidgetEntry : public settings::ObjectNode {
     // (WidgetCatalog.boundsFor)
     CONFIG_PROPERTY(int, w, 0)
     CONFIG_PROPERTY(int, h, 0)
+    // NOTE(fork): a photo card's own pictures, by path; empty shows the whole photo folder
+    // (background.desktopWidgets.photoDir). A single one is shown on its own
+    CONFIG_PROPERTY(QStringList, photos, {})
+    // How often a photo card moves on to its next picture, in minutes; 0 leaves it where it is
+    CONFIG_PROPERTY(int, photoInterval, 0)
 };
 CONFIG_LIST_TYPE(DesktopWidgetEntry, DesktopWidgetList)
 
@@ -212,7 +217,7 @@ class DesktopWidgets : public settings::ObjectNode {
     CONFIG_PROPERTY(qreal, opacity, 0.7)
     CONFIG_PROPERTY(bool, blur, true)
     // NOTE(fork): how the cards are drawn, from modules/background/DesktopCard.qml: "glass" (a tinted plate with the
-    // wallpaper blurred behind it), "blur" (the blur alone), "frosted" (a milky, more opaque plate) or "material" (a
+    // wallpaper blurred behind it), "blur" (the blur alone), "frosted" (a milky, more opaque plate), "clear" (no surface at all) or "material" (a
     // solid surface with no blur). A card can pick its own with the entry's `style`
     CONFIG_PROPERTY(QString, surfaceStyle, u"glass"_s)
 };
@@ -223,6 +228,9 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, enabled, true)
     CONFIG_PROPERTY(bool, wallpaperEnabled, true)
     CONFIG_ENUM_PROPERTY(WallpaperTransition, wallpaperTransition, WallpaperTransition::Crossfade)
+    // NOTE(fork): a wallpaper of its own for each screen. Off, every screen shows the one wallpaper
+    // as before; on, a wallpaper picked on a screen is kept for it (services/Wallpapers.qml)
+    CONFIG_PROPERTY(bool, perScreenWallpapers, false)
     // NOTE(fork): wallpaper rotation, both off by default. Global only, since a single timer switches
     // the wallpaper for the whole session rather than per monitor. The interval is in milliseconds to
     // match the other update intervals; the page shows it in minutes.
@@ -235,6 +243,42 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(BackgroundVisualiser, visualiser)
     CONFIG_SUBOBJECT(BackgroundFloorEqualizer, floorEqualizer)
     CONFIG_SUBOBJECT(DesktopLyrics, desktopLyrics)
+    // NOTE(fork): what the desktop's right-click menu (modules/background/DeskMenu.qml) offers, top to
+    // bottom. A divider can be listed any number of times; ones that would sit at either end or next
+    // to another are dropped when the menu is built. The entries after the wallpaper one are off by
+    // default, there to be switched on from Nexus > Panels > Right-click menu
+    CONFIG_LIST(EntryList, deskMenu,
+        DEFAULT_ARG({
+            LIST_ENTRY(editDesktop, true),
+            LIST_ENTRY(addWidgets, true),
+            LIST_ENTRY(splashText, true),
+            LIST_ENTRY(divider, true),
+            LIST_ENTRY(utilities, true),
+            LIST_ENTRY(taskbar, true),
+            LIST_ENTRY(dashboard, true),
+            LIST_ENTRY(sidebar, true),
+            LIST_ENTRY(divider, true),
+            LIST_ENTRY(wallpaper, true),
+            LIST_ENTRY(randomWallpaper, false),
+            LIST_ENTRY(divider, false),
+            LIST_ENTRY(screenshot, false),
+            LIST_ENTRY(ocr, false),
+            LIST_ENTRY(lens, false),
+            LIST_ENTRY(colourPicker, false),
+            LIST_ENTRY(qrscan, false),
+            LIST_ENTRY(webcam, false),
+            LIST_ENTRY(divider, false),
+            LIST_ENTRY(terminal, false),
+            LIST_ENTRY(files, false),
+            LIST_ENTRY(launcher, false),
+            LIST_ENTRY(clipboard, false),
+            LIST_ENTRY(overview, false),
+            LIST_ENTRY(nexus, false),
+            LIST_ENTRY(customiseMenu, false),
+            LIST_ENTRY(divider, false),
+            LIST_ENTRY(lock, false),
+            LIST_ENTRY(session, false),
+        }))
 };
 
 } // namespace caelestia::shell::config

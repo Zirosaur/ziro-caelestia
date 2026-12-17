@@ -65,6 +65,12 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"command"_s, QStringList{ u"autocomplete"_s, u"clip"_s } },
             }),
             vmap({
+                { u"name"_s, markCtx(u"Emoji"_s, u"launcher action"_s) },
+                { u"icon"_s, u"mood"_s },
+                { u"description"_s, mark(u"Search emojis and symbols, and copy one"_s) },
+                { u"command"_s, QStringList{ u"autocomplete"_s, u"emoji"_s } },
+            }),
+            vmap({
                 { u"name"_s, markCtx(u"Calculator"_s, u"launcher action"_s) },
                 { u"icon"_s, u"calculate"_s },
                 { u"description"_s, mark(u"Do simple maths equations (powered by Qalc)"_s) },
@@ -111,6 +117,18 @@ class LauncherConfig : public settings::ObjectNode {
                 { u"icon"_s, u"colorize"_s },
                 { u"description"_s, mark(u"Pick a colour from the screen and copy it to the clipboard"_s) },
                 { u"command"_s, QStringList{ u"colourpicker"_s } },
+            }),
+            vmap({
+                { u"name"_s, markCtx(u"QR & barcode scanner"_s, u"launcher action"_s) },
+                { u"icon"_s, u"qr_code_scanner"_s },
+                { u"description"_s, mark(u"Capture a region and copy the QR code or barcode in it"_s) },
+                { u"command"_s, QStringList{ u"qrscan"_s } },
+            }),
+            vmap({
+                { u"name"_s, markCtx(u"Webcam mirror"_s, u"launcher action"_s) },
+                { u"icon"_s, u"videocam"_s },
+                { u"description"_s, mark(u"Show a live picture from the webcam"_s) },
+                { u"command"_s, QStringList{ u"webcam"_s } },
             }),
             vmap({
                 { u"name"_s, markCtx(u"Wallpaper"_s, u"launcher action"_s) },

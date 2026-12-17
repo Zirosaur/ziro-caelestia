@@ -78,6 +78,7 @@ PageBase {
 
             WallpaperImpl {
                 anchors.fill: parent
+                source: Wallpapers.displayFor(root.nState.screen?.name ?? "")
                 opacity: Config.background.wallpaperEnabled ? 1 : 0
 
                 Behavior on opacity {
@@ -193,7 +194,7 @@ PageBase {
             text: Tr.tr("Transparency")
             // TRANSLATORS: %1/%2 = opacity values from 0 to 1 for the base surface and layered surfaces
             subtext: Tr.tr("Base %1, layers %2").arg(Colours.transparency.base).arg(Colours.transparency.layers)
-            checked: Colours.transparency.enabled
+            checked: Colours.transparency.wanted
             onToggled: GlobalConfig.appearance.transparency.enabled = checked
         }
 
@@ -202,6 +203,7 @@ PageBase {
         // slow side for a panel that opens and closes all day; below 1 the shell moves the same way,
         // just more briskly. 0 would stop the motion being animation at all, so it stops short of it.
         StepperRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             last: true
             label: Tr.tr("Animation speed")
             subtext: Tr.tr("How long the shell's own animations take, as a multiple of the usual; lower is quicker")
@@ -233,6 +235,7 @@ PageBase {
         }
 
         SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             last: true
             icon: "web_asset"
             label: Tr.tr("Window opacity")

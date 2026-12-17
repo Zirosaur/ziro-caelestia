@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia
+import Caelestia.I18n
 import qs.services
 import qs.utils
 
@@ -443,9 +444,9 @@ Singleton {
         if (!rects || rects.length === 0)
             return "";
         if (root.hasOverlaps(rects))
-            return qsTr("Displays must not overlap");
+            return Tr.tr("Displays must not overlap");
         if (!root.isContiguous(rects))
-            return qsTr("Every display must touch another");
+            return Tr.tr("Every display must touch another");
         return "";
     }
 
@@ -1025,7 +1026,17 @@ Singleton {
 
     Connections {
         function onConfigReloaded(): void {
-            restoreTimer.restart();
+            // A reload puts every monitor back to the config's `preferred, auto` without a monitor
+            // event, and anything that rewrites a sourced file (a new wallpaper's colours) reloads.
+            // The snapshot still shows the old layout here, so comparing against it would find
+            // nothing to undo; send the whole saved layout straight away instead, so the displays
+            // don't sit swapped and at the wrong mode while waiting on a fresh snapshot.
+            if (root.confirming || root.savedSpecs.length === 0) {
+                Hyprctl.update();
+                return;
+            }
+            restoreTimer.stop();
+            root.sendSpecs(root.savedSpecs.filter(spec => root.findMonitorByName(spec.name)));
         }
 
         target: Hypr

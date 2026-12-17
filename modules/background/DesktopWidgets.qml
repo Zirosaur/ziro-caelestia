@@ -32,7 +32,7 @@ Item {
 
     // NOTE(fork): the surfaces a card can wear, in the order the palette button on its handle cycles
     // them (see modules/background/DesktopCard.qml for what each one draws)
-    readonly property var surfaceStyles: ["glass", "blur", "frosted", "material"]
+    readonly property var surfaceStyles: ["glass", "blur", "frosted", "material", "clear"]
 
     // NOTE(fork): set by the desk editor while one of its panel pages (dashboard, utilities, ...) is
     // up: the cards are left as they are, neither rearranged nor pressed, so nothing is changed on
@@ -114,7 +114,8 @@ Item {
     // placements rather than the cards themselves, so the snow lands where a card sits rather than
     // where it is gliding to. The key changes whenever a card moves or resizes, which is what clears
     // the snow off a card that has been put somewhere else
-    readonly property var snowLedges: placements.filter(p => p.enabled).map(p => ({
+    // A clear card has no top edge to speak of, so nothing settles on it
+    readonly property var snowLedges: placements.filter(p => p.enabled && surfaceStyleFor(p.index) !== "clear").map(p => ({
                 key: `${p.index}:${p.col}:${p.row}:${p.w}`,
                 x: p.col * WidgetGrid.unit,
                 y: p.row * WidgetGrid.unit,
@@ -323,7 +324,10 @@ Item {
     // would go. Positions come in scene coordinates, so the editor shrinking the desktop is allowed for
     property var incoming: null
 
-    function dragIncoming(kind: string, type: string, scenePos: point): bool {
+    // NOTE(fork): `cells` is how tall the picker measured the card to be (see WidgetPreview.qml's
+    // effectiveCells), which is the height it really takes once dropped when its content needs more
+    // than the catalog gives it; the catalog's height is used when the picker has not measured it yet
+    function dragIncoming(kind: string, type: string, scenePos: point, cells: int): bool {
         const p = root.mapFromItem(null, scenePos.x, scenePos.y);
         if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) {
             cancelIncoming();
@@ -331,7 +335,7 @@ Item {
         }
 
         const w = Math.min(gridCols, WidgetCatalog.widthFor(kind, type));
-        const h = WidgetCatalog.heightFor(kind, type);
+        const h = Math.min(gridRows, Math.max(WidgetCatalog.heightFor(kind, type), cells ?? 0));
         incoming = {
             w,
             h
@@ -608,6 +612,12 @@ Item {
             DelegateChoice {
                 roleValue: "sun"
                 delegate: SunCard {
+                    gridHost: root
+                }
+            }
+            DelegateChoice {
+                roleValue: "christmas"
+                delegate: ChristmasCard {
                     gridHost: root
                 }
             }

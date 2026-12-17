@@ -124,6 +124,16 @@ class GeneralPowerManagement : public settings::ObjectNode {
     CONFIG_GLOBAL_SUBOBJECT(GeneralProfileBehaviors, profileBehaviors)
 };
 
+// NOTE(fork): charge limit. Laptops that support it stop charging at a level written into a sysfs
+// file; the shell hides the setting where the firmware has no such file
+class GeneralChargeLimit : public settings::ObjectNode {
+    CONFIG_NODE(GeneralChargeLimit, settings::ObjectNode)
+
+    CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
+    // Percentage the battery stops charging at (100 is a full charge)
+    CONFIG_GLOBAL_PROPERTY(int, limit, 80)
+};
+
 class GeneralBattery : public settings::ObjectNode {
     CONFIG_NODE(GeneralBattery, settings::ObjectNode)
 
@@ -151,14 +161,18 @@ class GeneralBattery : public settings::ObjectNode {
         }))
     CONFIG_GLOBAL_PROPERTY(int, criticalLevel, 3)
 
+    CONFIG_GLOBAL_SUBOBJECT(GeneralChargeLimit, chargeLimit)
     CONFIG_GLOBAL_SUBOBJECT(GeneralPowerManagement, powerManagement)
 };
 
-class GeneralScreenshot : public settings::ObjectNode {
-    CONFIG_NODE(GeneralScreenshot, settings::ObjectNode)
+// NOTE(fork): screen time (daemons/UsageTracker.qml): off, nothing is recorded at all
+class GeneralScreenTime : public settings::ObjectNode {
+    CONFIG_NODE(GeneralScreenTime, settings::ObjectNode)
 
-    CONFIG_GLOBAL_PROPERTY(bool, autoSave, false)
-    CONFIG_GLOBAL_PROPERTY(bool, dismissOnSave, true)
+    // NOTE(fork): off unless the Screen time plugin is installed (Nexus -> Plugins), which is this
+    CONFIG_GLOBAL_PROPERTY(bool, enabled, false)
+    // Also record which websites a Firefox-family browser was on, by domain
+    CONFIG_GLOBAL_PROPERTY(bool, websites, true)
 };
 
 class GeneralConfig : public settings::ObjectNode {
@@ -172,7 +186,7 @@ class GeneralConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(GeneralApps, apps)
     CONFIG_SUBOBJECT(GeneralIdle, idle)
     CONFIG_SUBOBJECT(GeneralBattery, battery)
-    CONFIG_SUBOBJECT(GeneralScreenshot, screenshot)
+    CONFIG_SUBOBJECT(GeneralScreenTime, screenTime)
 };
 
 } // namespace caelestia::shell::config

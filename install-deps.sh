@@ -86,6 +86,11 @@ FEDORA_REQ_REPO=(
     qt6-qtshadertools-devel qt6-qtmultimedia-devel qt6-qtimageformats qt6-qtsvg
     libqalculate-devel pipewire-devel aubio-devel taglib-devel lm_sensors-devel
     gettext fish curl fontconfig
+    # what the caelestia cli runs. On Arch its package depends on these; here
+    # it is a bare venv (fedora-build.sh), so they have to be listed.
+    # gpu-screen-recorder is built in fedora-build.sh; dart-sass (only the
+    # Discord theme) is not packaged, and the cli skips that theme without it.
+    swappy fuzzel cliphist wl-clipboard grim slurp libnotify dconf
 )
 
 # quickshell-git from the errornointernet/quickshell COPR: Fedora's own
@@ -105,7 +110,8 @@ FEDORA_HYPR_COPR=sdegler/hyprland
 # --list-features and hands the chosen ids back on --features.
 FEATURES=(
     "screenshots|Screenshots|The area picker, the screenshot editor and copying shots|grim slurp wl-clipboard||grim slurp wl-clipboard"
-    "ocr|Screen OCR|Reads the text out of any part of the screen|tesseract||tesseract"
+    "ocr|Screen OCR|Reads the text out of any part of the screen|tesseract tesseract-data-eng||tesseract tesseract-langpack-eng"
+    "qr|QR & barcode scanner|Reads QR codes and barcodes from a part of the screen|zbar||zbar"
     "picker|Colour picker|Picks a colour from anywhere on screen|hyprpicker||copr:hyprpicker"
     "brightness|Brightness|The backlight, and external monitors over DDC|brightnessctl ddcutil||brightnessctl ddcutil"
     "nightlight|Night light|Warms the screen's colour temperature in the evening|hyprsunset||copr:hyprsunset"
@@ -113,8 +119,10 @@ FEATURES=(
     "network|Network|The network widget, its list and its controls|networkmanager||NetworkManager"
     "web|Weather & tiles|Fetches the weather and the desktop tiles|curl jq||curl jq"
     "calendar|Calendar events|Marks the days with GNOME Calendar events on the dashboard|gnome-calendar evolution-data-server python-gobject||gnome-calendar evolution-data-server python3-gobject"
+    "camera|Camera alerts|Says in the notch when an app starts using the camera|inotify-tools||inotify-tools"
     "desktop|Desktop links|Opening links, and notifications from scripts|xdg-utils libnotify||xdg-utils libnotify"
     "fonts|Extra fonts|Rubik and Cascadia Code Nerd Font||ttf-rubik-vf ttf-cascadia-code-nerd|google-rubik-fonts cascadia-code-nf-fonts"
+    "builds|Build watcher|Follows a GitHub repository's deploys in the notch and the builds card|github-cli||gh"
     "updates|System updater|Checks pending system updates and creates pre-update Btrfs snapshots|pacman-contrib snapper||snapper"
 )
 
@@ -227,14 +235,16 @@ if [[ $DISTRO == fedora ]]; then
 
     if [[ "$REPO_ONLY" == true ]]; then
         echo "==> --repo-only set, skipping the source builds. The shell will NOT"
-        echo "    run without m3shapes, libcava, caelestia-cli and the Material Symbols font."
+        echo "    run without m3shapes, libcava, caelestia-cli and the Material Symbols font,"
+        echo "    and cannot record without gpu-screen-recorder."
         exit 0
     fi
 
     echo
     echo "==> Fedora does not package these, so they are built here: m3shapes"
     echo "    (a QML module the shell imports), libcava (the visualiser), the"
-    echo "    caelestia cli and the Material Symbols font. Not optional either."
+    echo "    caelestia cli, the Material Symbols font and gpu-screen-recorder"
+    echo "    (screen recording). Not optional either."
     if confirm "Build and install them now?"; then
         caelestia_fedora_build_all ||
             echo "==> Rerun ./install-deps.sh to retry what failed."
@@ -258,6 +268,42 @@ fi
 
 
 # --- Arch --------------------------------------------------------------------
+
+# makepkg needs the base-devel group and does not pull it in itself. A fresh Arch
+# install has none of it, so a build stops on "Cannot find the fakeroot binary"
+# and "Cannot find the debugedit binary", and neither message names the group
+# that fixes it. Every AUR package here, and an AUR helper itself, is built with
+# makepkg, so this runs before any of those builds.
+BUILD_TOOLS=(gcc make pkgconf fakeroot debugedit)
+
+# One per line, empty when all of them are there.
+caelestia_missing_build_tools() {
+    local t
+    for t in "${BUILD_TOOLS[@]}"; do
+        command -v "$t" >/dev/null 2>&1 || printf '%s\n' "$t"
+    done
+}
+
+# Returns nonzero when a tool is still missing after asking. base-devel is a
+# group, so pacman takes it by name and expands it.
+caelestia_ensure_build_tools() {
+    local missing
+    missing=$(caelestia_missing_build_tools)
+    [[ -z $missing ]] && return 0
+    echo
+    echo "==> Missing build tools: $(echo $missing)"
+    echo "    makepkg cannot build AUR packages without them. They come with"
+    echo "    base-devel, which Arch does not install by default."
+    if confirm "Install base-devel now?"; then
+        caelestia_pkg_install_quiet base-devel
+        missing=$(caelestia_missing_build_tools)
+        [[ -z $missing ]] && return 0
+        echo "==> Still missing: $(echo $missing)"
+    fi
+    echo "    Install the group and rerun: sudo pacman -S base-devel"
+    return 1
+}
+
 REPO_PKGS=("${REQ_REPO[@]}")
 AUR_PKGS=("${REQ_AUR[@]}")
 PICKED=()
@@ -313,6 +359,8 @@ if [[ -z "$AUR_HELPER" ]]; then
     echo "==> No AUR helper (yay/paru) found. One is needed to reach the AUR,"
     echo "    and the AUR is where quickshell and the icon font come from, so"
     echo "    without it the shell has nothing to run on."
+    caelestia_ensure_build_tools ||
+        { echo "==> yay cannot be built, so the AUR packages stay uninstalled."; exit 1; }
     if confirm "Install yay now (clones and builds it with makepkg)?"; then
         tmpdir=$(mktemp -d)
         git clone https://aur.archlinux.org/yay.git "$tmpdir/yay"
@@ -333,7 +381,21 @@ echo "    optional either:"
 printf '    %s\n' "${REQ_AUR[@]}"
 echo
 if confirm "Install the required AUR packages?"; then
-    "$AUR_HELPER" -S --needed "${AUR_PKGS[@]}"
+    # a helper can be there with base-devel missing: the AUR packages it pulls
+    # still build here, through makepkg
+    # without these yay stops to ask about clean builds and diffs, which mean nothing to
+    # someone installing a shell; paru's review menu is the same question
+    aur_quiet=()
+    case $AUR_HELPER in
+        yay) aur_quiet=(--answerclean All --answerdiff None) ;;
+        paru) aur_quiet=(--skipreview) ;;
+    esac
+    if caelestia_ensure_build_tools; then
+        "$AUR_HELPER" -S --needed "${aur_quiet[@]+"${aur_quiet[@]}"}" "${AUR_PKGS[@]}"
+    else
+        echo "==> Without base-devel the AUR build cannot run. After installing it:"
+        echo "    $AUR_HELPER -S --needed ${AUR_PKGS[*]}"
+    fi
 else
     echo "==> Skipped AUR packages. You'll need to install these manually:"
     printf '    %s\n' "${AUR_PKGS[@]}"
@@ -356,7 +418,7 @@ if caelestia_libcava_stale; then
     echo "    dependency as satisfied, and the shell will not start until it is"
     echo "    rebuilt against what is installed now."
     if confirm "Rebuild libcava now?"; then
-        caelestia_rebuild_libcava ||
+        caelestia_ensure_build_tools && caelestia_rebuild_libcava ||
             echo "==> Rebuild did not finish. Run 'yay -S --rebuild --answerclean All libcava' by hand."
     else
         echo "==> Skipped. Before starting the shell, run:"
