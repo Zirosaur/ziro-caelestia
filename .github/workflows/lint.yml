@@ -101,6 +101,14 @@ jobs:
 
           lexim version
 
+          echo "== Git runner diagnostics =="
+          echo "GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-<unset>}"
+          echo "PWD=$(pwd)"
+          command -v git
+          git --version
+          git rev-parse --show-toplevel
+          git status --short
+
           # Same diff as the changed-files job: the PR base for a pull request,
           # the pushed range for a push
           if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
