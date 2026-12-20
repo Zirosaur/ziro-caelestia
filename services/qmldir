@@ -69,3 +69,4 @@ singleton Weather 1.0 Weather.qml
 singleton Webcam 1.0 Webcam.qml
 singleton WidgetData 1.0 WidgetData.qml
 singleton WindowSettings 1.0 WindowSettings.qml
+singleton Wormhole 1.0 Wormhole.qml
