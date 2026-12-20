@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components.controls
+import qs.services
 import qs.modules.nexus.common
 
 // Sub-page numbers (openSubPage) refer to the order of the components in PageCompRegistry's Panels stack, so the
@@ -11,8 +12,8 @@ PageBase {
     id: root
 
     // What a hot corner can be set to do, ordered to match config::HotCornerAction (None, Overview,
-    // Sidebar, Screenshot, Ocr, Lens, ColourPicker). A corner does one thing at most, so this is a
-    // choice rather than a set of toggles
+    // Sidebar, Screenshot, Ocr, Lens, ColourPicker, Qr). A corner does one thing at most, so this is
+    // a choice rather than a set of toggles
     readonly property list<MenuItem> cornerItems: [
         MenuItem {
             text: Tr.trCtx("Nothing", "hot corner action")
@@ -41,6 +42,10 @@ PageBase {
         MenuItem {
             text: Tr.trCtx("Colour picker", "hot corner action")
             icon: "colorize"
+        },
+        MenuItem {
+            text: Tr.trCtx("QR & barcode scanner", "hot corner action")
+            icon: "qr_code_scanner"
         }
     ]
 
@@ -179,6 +184,23 @@ PageBase {
         }
 
         NavRow {
+            icon: "tune"
+            text: Tr.tr("OSD")
+            subtext: Config.osd.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            // NOTE(fork): the OSD page sits last in the Panels stack, so that adding it did not
+            // shift the sub-page numbers of every page after it
+            onClicked: root.nState.openSubPage(27)
+        }
+
+        // NOTE(fork): the dock (modules/dock), sub-page 28 at the end of the Panels stack
+        NavRow {
+            icon: "dock_to_bottom"
+            text: Tr.tr("Dock")
+            subtext: DockPrefs.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            onClicked: root.nState.openSubPage(28)
+        }
+
+        NavRow {
             icon: "grid_view"
             text: Tr.tr("Overview")
             subtext: Config.overview.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
@@ -296,17 +318,25 @@ PageBase {
 
         NavRow {
             icon: "equalizer"
-            text: Tr.tr("Visualizer")
+            text: Tr.tr("Desktop visualizer")
             subtext: Tr.tr("A large audio spectrum along the bottom or top of the screen")
             onClicked: root.nState.openSubPage(24)
         }
 
         NavRow {
-            last: true
             icon: "lyrics"
             text: Tr.tr("Lyrics")
             subtext: Tr.tr("Show synced lyrics on the wallpaper")
             onClicked: root.nState.openSubPage(25)
+        }
+
+        NavRow {
+            last: true
+            icon: "right_click"
+            // SEARCH: desktop right click context menu customise lock session screenshot ocr lens
+            text: Tr.tr("Right-click menu")
+            subtext: Tr.tr("What the desktop's right-click menu offers")
+            onClicked: root.nState.openSubPage(26)
         }
     }
 }

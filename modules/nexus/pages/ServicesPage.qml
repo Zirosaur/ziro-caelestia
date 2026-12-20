@@ -6,7 +6,6 @@ import Caelestia.I18n
 import Caelestia.Services
 import qs.components.controls
 import qs.services
-import qs.utils
 import qs.modules.nexus.common
 
 PageBase {
@@ -44,6 +43,21 @@ PageBase {
         }
     ]
 
+    // NOTE(fork): where the builds card and the notch's build bubble look, ordered to match
+    // root.buildModes
+    readonly property list<MenuItem> buildModeItems: [
+        MenuItem {
+            text: Tr.trCtx("Auto", "website builds source")
+        },
+        MenuItem {
+            text: Tr.tr("GitHub Actions")
+        },
+        MenuItem {
+            text: Tr.tr("Commit checks")
+        }
+    ]
+    readonly property list<string> buildModes: ["auto", "actions", "checks"]
+
     title: Tr.tr("Services")
 
     ColumnLayout {
@@ -80,6 +94,32 @@ PageBase {
             text: Tr.tr("Notifications")
             subtext: Tr.tr("Notifications, toasts, timeouts")
             onClicked: root.nState.openSubPage(1)
+        }
+
+        // NOTE(fork): the screen's colour temperature, through hyprsunset. Off unless the daemon is
+        // installed, which the subtext says rather than the toggle silently doing nothing
+        SectionHeader {
+            text: Tr.tr("Display")
+        }
+
+        ToggleRow {
+            first: true
+            text: Tr.tr("Night light")
+            subtext: HyprSunset.available ? Tr.tr("Warm the screen's colour temperature") : Tr.tr("Needs hyprsunset installed")
+            checked: HyprSunset.active
+            onToggled: HyprSunset.setEnabled(checked)
+        }
+
+        SliderRow {
+            last: true
+            icon: "routine"
+            label: Tr.tr("Temperature")
+            valueLabel: `${HyprSunset.temperature}K`
+            value: HyprSunset.temperature
+            from: HyprSunset.minTemperature
+            to: HyprSunset.maxTemperature
+            stepSize: HyprSunset.step
+            onMoved: v => HyprSunset.setTemperature(Math.round(v / HyprSunset.step) * HyprSunset.step)
         }
 
         // Polling
@@ -133,6 +173,38 @@ PageBase {
             menuItems: root.lyricsItems
             active: root.lyricsItems[Lyrics.preferredBackend] ?? root.lyricsItems[0]
             onSelected: item => Lyrics.preferredBackend = root.lyricsItems.indexOf(item)
+        }
+
+        // NOTE(fork): word-by-word timing from Spicy Lyrics, for Spotify tracks. Tried before the
+        // source above whenever there is a key; a track it hasn't timed word by word falls back to
+        // that source as usual. The key is kept in a file of its own (~/.config/caelestia/
+        // spicylyrics.key), not in the config, and is never shown back here
+        TextFieldRow {
+            // SEARCH: spicy lyrics word by word karaoke syllable timed key
+            label: Tr.tr("Spicy Lyrics key")
+            subtext: {
+                switch (Lyrics.spicyStatus) {
+                case "noKey":
+                    return Tr.tr("Add a key for word-by-word lyrics on Spotify tracks");
+                case "untried":
+                    return Tr.tr("Key saved. Used with the next Spotify track that plays");
+                case "working":
+                    return Tr.tr("Working: Spotify tracks are timed word by word where Spicy Lyrics has them");
+                case "refused":
+                    return Tr.tr("Key refused: %1").arg(Lyrics.spicyMessage || Tr.tr("get the current key from your Spicy Lyrics dashboard"));
+                case "unreachable":
+                    return Tr.tr("Couldn't reach Spicy Lyrics; using the source above for now");
+                }
+                return "";
+            }
+            placeholderText: Lyrics.spicyStatus === "noKey" ? Tr.tr("Paste your key") : Tr.tr("Paste a new key to replace it")
+            Component.onCompleted: field.echoMode = TextInput.Password
+            onEditingFinished: v => {
+                if (v.trim() !== "") {
+                    Lyrics.setSpicyKey(v);
+                    field.text = "";
+                }
+            }
         }
 
         SelectRow {
@@ -221,42 +293,45 @@ PageBase {
             onSelected: item => GlobalConfig.services.gpuType = root.gpuItems.indexOf(item)
         }
 
-        // Screenshots
+        // NOTE(fork): the website build watcher (services/Builds.qml), kept in its own state file
+        // rather than the config, as it always has been
         SectionHeader {
-            text: Tr.tr("Screenshots")
+            text: Tr.tr("Website builds")
         }
 
         TextFieldRow {
             first: true
-            // SEARCH: screenshot directory folder save path
-            label: Tr.tr("Screenshot directory")
-            subtext: Tr.tr("Folder where captured screenshots are saved")
-            value: Paths.shortenHome(GlobalConfig.paths.screenshotDir)
-            placeholderText: Paths.shortenHome(Paths.desktop)
-            onEditingFinished: value => {
-                const trimmed = value.trim();
-                if (trimmed)
-                    GlobalConfig.paths.screenshotDir = Paths.absolutePath(trimmed);
-                else
-                    GlobalConfig.paths.resetOption("screenshotDir");
+            // SEARCH: github actions cloudflare pages vercel netlify deploy repository build watcher
+            label: Tr.tr("Repository")
+            subtext: {
+                switch (Builds.error) {
+                case "missing":
+                    return Tr.tr("Install the GitHub CLI (`gh`) to follow builds");
+                case "repo":
+                    return Tr.tr("Can't find %1, or your GitHub account can't see it").arg(Builds.repo);
+                case "auth":
+                    return Tr.tr("Sign in with `gh auth login` first");
+                case "network":
+                    return Tr.tr("Couldn't reach GitHub");
+                }
+                if (!Builds.loaded)
+                    return Tr.tr("The repository whose builds the card and the notch follow");
+                if (!Builds.latest)
+                    return Tr.tr("No builds found yet");
+                return Tr.tr("Following %1 · last build %2, %3").arg(Builds.source === "checks" ? Builds.latest.workflow || Tr.tr("commit checks") : Tr.tr("GitHub Actions")).arg(Builds.statusLabel(Builds.latest).toLowerCase()).arg(Builds.agoLabel(Builds.latest));
             }
+            value: Builds.repo
+            placeholderText: "owner/name"
+            onEditingFinished: v => Builds.setRepo(v.trim())
         }
 
-        ToggleRow {
-            // SEARCH: auto save screenshot preview
-            text: Tr.tr("Auto-save screenshots")
-            subtext: Tr.tr("Automatically save captures to disk when captured")
-            checked: GlobalConfig.general.screenshot.autoSave
-            onToggled: GlobalConfig.general.screenshot.autoSave = checked
-        }
-
-        ToggleRow {
+        SelectRow {
             last: true
-            // SEARCH: dismiss screenshot preview after saving
-            text: Tr.tr("Dismiss preview on save")
-            subtext: Tr.tr("Close the screenshot preview overlay after saving")
-            checked: GlobalConfig.general.screenshot.dismissOnSave
-            onToggled: GlobalConfig.general.screenshot.dismissOnSave = checked
+            label: Tr.tr("Builds from")
+            subtext: Tr.tr("Auto reads GitHub Actions, and for a site built elsewhere (Cloudflare Pages, Vercel, Netlify) the checks those report on each commit")
+            menuItems: root.buildModeItems
+            active: root.buildModeItems[Math.max(0, root.buildModes.indexOf(Builds.mode))]
+            onSelected: item => Builds.setMode(root.buildModes[root.buildModeItems.indexOf(item)])
         }
 
         // Discord rich presence

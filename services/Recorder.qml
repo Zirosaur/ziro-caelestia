@@ -9,9 +9,15 @@ import qs.services
 Singleton {
     id: root
 
-    readonly property alias running: props.running
-    readonly property alias paused: props.paused
-    readonly property alias elapsed: props.elapsed
+    // NOTE(fork): demo puts the indicators up (the notch's bubble, the bar's dot) as if recording,
+    // without recording anything - for showing the notch off, or filming it with a recorder that
+    // would clash with a second one. Set by daemons/NotchDemo.qml
+    property bool demo
+    property real demoElapsed
+
+    readonly property bool running: props.running || root.demo
+    readonly property bool paused: props.paused && !root.demo
+    readonly property real elapsed: root.demo && !props.running ? root.demoElapsed : props.elapsed
     // NOTE(fork): how long it has been going, as 1:23 or 1:02:03, for the indicators that show it
     readonly property string elapsedDisplay: {
         const hours = Math.floor(root.elapsed / 3600);
@@ -25,8 +31,10 @@ Singleton {
     property bool needsStop
     property bool needsPause
 
-    onRunningChanged: if (running)
-        SoundEffects.play("screenRecord");
+    // NOTE(fork): whether a recording indicator (the notch's bubble, the bar's dot) could be up to
+    // show it. Those have to notice a recording started from a keybind as well, so they keep the
+    // poll going for as long as they are switched on, not only while one happens to be visible.
+    readonly property bool indicatorWanted: GlobalConfig.notch.showRecording || GlobalConfig.bar.entries.values.some(e => e.id === "recording" && e.enabled)
 
     function start(extraArgs = []): void {
         needsStart = true;
@@ -55,6 +63,11 @@ Singleton {
     function runRecordCommand(args): void {
         commandProc.exec(["sh", "-c", 'exec "$@" </dev/null >/dev/null 2>&1', "sh", "caelestia", "record", ...args]);
     }
+
+    onRunningChanged: if (running)
+        SoundEffects.play("screenRecord");
+
+    onDemoChanged: demoElapsed = 0
 
     PersistentProperties {
         id: props
@@ -109,11 +122,6 @@ Singleton {
         onExited: checkProc.running = true
     }
 
-    // NOTE(fork): whether a recording indicator (the notch's bubble, the bar's dot) could be up to
-    // show it. Those have to notice a recording started from a keybind as well, so they keep the
-    // poll going for as long as they are switched on, not only while one happens to be visible.
-    readonly property bool indicatorWanted: GlobalConfig.notch.showRecording || GlobalConfig.bar.entries.values.some(e => e.id === "recording" && e.enabled)
-
     // Only poll while something is showing the state: the utilities drawer is open, or an
     // indicator is switched on (see indicatorWanted)
     Timer {
@@ -133,5 +141,12 @@ Singleton {
         repeat: true
         running: props.running && !props.paused
         onTriggered: props.elapsed++
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.demo
+        onTriggered: root.demoElapsed++
     }
 }

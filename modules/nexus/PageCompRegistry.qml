@@ -11,14 +11,15 @@ import qs.modules.nexus.pages
 import qs.modules.nexus.pages.apps
 import qs.modules.nexus.pages.assets
 import qs.modules.nexus.pages.audio
+import qs.modules.nexus.pages.battery
 import qs.modules.nexus.pages.bluetooth
 import qs.modules.nexus.pages.monitors
 import qs.modules.nexus.pages.network
 import qs.modules.nexus.pages.panels
+import qs.modules.nexus.pages.plugins
 import qs.modules.nexus.pages.services
 import qs.modules.nexus.pages.wallandstyle
 import qs.modules.nexus.pages.panels.taskbar
-import qs.modules.nexus.pages.plugins
 
 QtObject {
     id: root
@@ -161,7 +162,7 @@ QtObject {
                     SystemPanel {}
                 }
 
-                // Floor equalizer settings sub-page
+                // Desktop visualizer settings sub-page
                 Component {
                     EqualizerPanel {}
                 }
@@ -169,6 +170,22 @@ QtObject {
                 // Desktop lyrics settings sub-page
                 Component {
                     LyricsPanel {}
+                }
+
+                // NOTE(fork): desktop right-click menu entries sub-page
+                Component {
+                    DeskMenuPanel {}
+                }
+
+                // NOTE(fork): the OSD page. It goes last in this stack so that adding it did not
+                // shift the sub-page numbers of every page above it (see PanelsPage's rows)
+                Component {
+                    OsdPanel {}
+                }
+
+                // NOTE(fork): the dock's page, after the OSD's for the same reason
+                Component {
+                    DockPanel {}
                 }
             }
         },
@@ -307,6 +324,20 @@ QtObject {
                 }
             }
         },
+        Component {
+            // NOTE(fork): Screen time
+            StackPage {
+                Component {
+                    ScreenTimePage {}
+                }
+                Component {
+                    UsageDetailPage {}
+                }
+                Component {
+                    UsageHourPage {}
+                }
+            }
+        },
 
         // System
         Component {
@@ -324,6 +355,14 @@ QtObject {
             StackPage {
                 Component {
                     UpdatesPage {}
+                }
+            }
+        },
+        Component {
+            // Config export and import
+            StackPage {
+                Component {
+                    ConfigsPage {}
                 }
             }
         },

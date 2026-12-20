@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.utils
@@ -12,7 +13,11 @@ import qs.utils
 Singleton {
     id: root
 
-    readonly property string repoPath: GlobalConfig.services.repoPath || `${Paths.home}/Documents/Github/cykler-caelestia`
+    // Where a checkout is looked for when the config does not say: the folder bootstrap.sh clones
+    // into when run from home first, then the old default. The first that holds the update script
+    // wins, and the first is used when none does.
+    readonly property list<string> repoCandidates: [`${Paths.home}/cykler-caelestia`, `${Paths.home}/Documents/Github/cykler-caelestia`]
+    readonly property string repoPath: GlobalConfig.services.repoPath || root.repoCandidates.find(p => CUtils.exists(`${p}/scripts/shell-update.sh`)) || root.repoCandidates[0]
     readonly property string branch: GlobalConfig.services.updateBranch || "main"
     readonly property string script: `${repoPath}/scripts/shell-update.sh`
 
@@ -44,6 +49,16 @@ Singleton {
     property bool branchesLoading
 
     readonly property bool busy: state === "checking" || state === "installing"
+
+    // NOTE(fork): stopping and starting go straight through `qs` rather than the caelestia CLI. Older
+    // caelestia-cli releases have no `shell -r`, or relaunch with `-n` before the old instance has gone (which
+    // silently skips the relaunch), and ~/.local/bin is often missing from the PATH the shell was started with -
+    // any of which left the Update page stuck on "Restarting the shell" for good.
+    // Asks every instance to quit, one at a time, for up to five seconds, then force kills whatever is left
+    readonly property string stopScript: `pids() { qs -c caelestia list -j 2>/dev/null | grep -o '"pid": *[0-9]*' | grep -o '[0-9]*$'; }
+i=0; while [ "$i" -lt 50 ] && [ -n "$(pids)" ]; do qs -c caelestia kill >/dev/null 2>&1; sleep 0.1; i=$((i + 1)); done
+for p in $(pids); do kill -9 "$p" 2>/dev/null; done`
+    readonly property string startScript: "qs -c caelestia -n -d >/dev/null 2>&1"
 
     function reset(): void {
         errorText = "";
@@ -96,12 +111,13 @@ Singleton {
 
     // Restart the shell so it loads what was just installed; detached so it survives the shell it is restarting
     function restart(): void {
-        Quickshell.execDetached(["caelestia", "shell", "-r"]);
+        Quickshell.execDetached(["sh", "-c", `${stopScript}\n${startScript}`]);
+        restartWatchdog.start();
     }
 
     // Unload the shell; detached so it survives the shell it is stopping
     function kill(): void {
-        Quickshell.execDetached(["caelestia", "shell", "-k"]);
+        Quickshell.execDetached(["sh", "-c", stopScript]);
     }
 
     // Unload the shell, start it again and open Nexus back on `page` (a PageRegistry key). The reopen is
@@ -110,8 +126,9 @@ Singleton {
         Quickshell.execDetached([
             "sh",
             "-c",
-            `caelestia shell -k && sleep 1 && caelestia shell -d && { i=0; while [ "$i" -lt 30 ]; do caelestia shell nexus openPage ${page} >/dev/null 2>&1 && break; i=$((i + 1)); sleep 0.5; done; }`
+            `${stopScript}\n${startScript} && { i=0; while [ "$i" -lt 30 ]; do qs -c caelestia ipc call nexus openPage ${page} >/dev/null 2>&1 && break; i=$((i + 1)); sleep 0.5; done; }`
         ]);
+        restartWatchdog.start();
     }
 
     Process {
@@ -223,5 +240,16 @@ Singleton {
 
         interval: 2500
         onTriggered: root.restart()
+    }
+
+    // Still here well after a restart was asked for, so it didn't happen: say so rather than claim to be restarting
+    Timer {
+        id: restartWatchdog
+
+        interval: 15000
+        onTriggered: {
+            root.state = "error";
+            root.errorText = Tr.tr("Installed, but the shell didn't restart. Run 'caelestia shell -r' to load the update.");
+        }
     }
 }

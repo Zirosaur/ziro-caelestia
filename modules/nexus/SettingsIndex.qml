@@ -76,6 +76,30 @@ QtObject {
             label: Tr.tr("Cycle interval"),
             subtext: Tr.tr("How often the wallpaper changes (min)")
         },
+        {
+            page: "wallpaper",
+            path: [1],
+            title: Tr.tr("Wallpapers"),
+            section: Tr.tr("Screens"),
+            label: Tr.tr("A wallpaper for each screen"),
+            subtext: Tr.tr("Pick one on the screen you are using; screens without one follow the wallpaper set for everyone"),
+            keywords: "per monitor screen wallpaper different each display"
+        },
+        {
+            page: "wallpaper",
+            path: [1],
+            title: Tr.tr("Wallpapers"),
+            section: Tr.tr("Live wallpaper"),
+            label: Tr.tr("Play live wallpaper")
+        },
+        {
+            page: "wallpaper",
+            path: [1],
+            title: Tr.tr("Wallpapers"),
+            section: Tr.tr("Live wallpaper"),
+            label: Tr.tr("Playback speed"),
+            subtext: Tr.tr("Video wallpaper speed multiplier (0.25x - 2.0x)")
+        },
 
         {
             page: "wallpaper",
@@ -157,13 +181,13 @@ QtObject {
             path: [],
             title: Tr.tr("Shell assets"),
             section: Tr.tr("Text"),
-            label: Tr.tr("Desktop text")
+            label: Tr.tr("Splash text")
         },
 
         {
             page: "assets",
             path: [1],
-            title: Tr.tr("Desktop text"),
+            title: Tr.tr("Splash text"),
             section: Tr.tr("Display"),
             label: Tr.tr("Show the text"),
             subtext: Tr.tr("A random line along the bottom of the screen"),
@@ -172,7 +196,7 @@ QtObject {
         {
             page: "assets",
             path: [1],
-            title: Tr.tr("Desktop text"),
+            title: Tr.tr("Splash text"),
             section: Tr.tr("Display"),
             label: Tr.tr("Cycle interval"),
             subtext: Tr.tr("How often the line changes (s)")
@@ -180,7 +204,7 @@ QtObject {
         {
             page: "assets",
             path: [1],
-            title: Tr.tr("Desktop text"),
+            title: Tr.tr("Splash text"),
             section: Tr.tr("Display"),
             label: Tr.tr("Animation between messages"),
             subtext: Tr.tr("Transition used when rotating to the next message")
@@ -227,6 +251,20 @@ QtObject {
             title: Tr.tr("Panels"),
             section: Tr.tr("Bar & panels"),
             label: Tr.tr("Utilities")
+        },
+        {
+            page: "panels",
+            path: [],
+            title: Tr.tr("Panels"),
+            section: Tr.tr("Bar & panels"),
+            label: Tr.tr("OSD")
+        },
+        {
+            page: "panels",
+            path: [],
+            title: Tr.tr("Panels"),
+            section: Tr.tr("Bar & panels"),
+            label: Tr.tr("Dock")
         },
         {
             page: "panels",
@@ -319,7 +357,7 @@ QtObject {
             path: [],
             title: Tr.tr("Panels"),
             section: Tr.tr("Wallpaper"),
-            label: Tr.tr("Visualizer"),
+            label: Tr.tr("Desktop visualizer"),
             subtext: Tr.tr("A large audio spectrum along the bottom or top of the screen")
         },
         {
@@ -329,6 +367,15 @@ QtObject {
             section: Tr.tr("Wallpaper"),
             label: Tr.tr("Lyrics"),
             subtext: Tr.tr("Show synced lyrics on the wallpaper")
+        },
+        {
+            page: "panels",
+            path: [],
+            title: Tr.tr("Panels"),
+            section: Tr.tr("Wallpaper"),
+            label: Tr.tr("Right-click menu"),
+            subtext: Tr.tr("What the desktop's right-click menu offers"),
+            keywords: "desktop right click context menu customise lock session screenshot ocr lens"
         },
 
         {
@@ -421,6 +468,14 @@ QtObject {
             section: Tr.tr("Performance widgets"),
             label: Tr.tr("Graph view"),
             subtext: Tr.tr("One graph with 2 minutes of history. Off uses the original cards")
+        },
+        {
+            page: "panels",
+            path: [1],
+            title: Tr.tr("Dashboard"),
+            section: Tr.tr("Performance widgets"),
+            label: Tr.tr("Process viewer button"),
+            subtext: Tr.tr("Corner of the Performance tab where the process viewer button sits")
         },
         {
             page: "panels",
@@ -796,6 +851,15 @@ QtObject {
             label: Tr.tr("Dino game"),
             subtext: Tr.tr("Play the Chrome dino game with space while the notifications tab is empty")
         },
+        {
+            page: "panels",
+            path: [4],
+            title: Tr.tr("Sidebar"),
+            section: Tr.tr("Music"),
+            label: Tr.tr("Music folder"),
+            subtext: Tr.tr("Folder the player reads tracks from"),
+            keywords: "music directory path library songs"
+        },
 
         {
             page: "panels",
@@ -804,6 +868,14 @@ QtObject {
             section: Tr.tr("General"),
             label: Tr.tr("Enabled"),
             subtext: Tr.tr("Show the utilities panel")
+        },
+        {
+            page: "panels",
+            path: [5],
+            title: Tr.tr("Utilities"),
+            section: Tr.tr("General"),
+            label: Tr.tr("Show on hover"),
+            subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
         },
         {
             page: "panels",
@@ -1069,6 +1141,22 @@ QtObject {
             section: Tr.tr("Dynamic island"),
             label: Tr.tr("Lock key duration"),
             subtext: Tr.tr("How long the notch says a lock key changed for (ms)")
+        },
+        {
+            page: "panels",
+            path: [11],
+            title: Tr.tr("Notch"),
+            section: Tr.tr("Dynamic island"),
+            label: Tr.tr("Show microphone and camera"),
+            subtext: Tr.tr("Drop the notch down to say when an app starts or stops using the microphone or camera")
+        },
+        {
+            page: "panels",
+            path: [11],
+            title: Tr.tr("Notch"),
+            section: Tr.tr("Dynamic island"),
+            label: Tr.tr("Microphone and camera duration"),
+            subtext: Tr.tr("How long the notch says an app started or stopped using the microphone or camera for (ms)")
         },
         {
             page: "panels",
@@ -1500,8 +1588,8 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
-            section: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
+            section: Tr.tr("Desktop visualizer"),
             label: Tr.tr("Enabled"),
             subtext: Tr.tr("A large audio spectrum along the bottom or top of the screen"),
             keywords: "visualiser visualizer audio spectrum analyser wallpaper eq equaliser"
@@ -1509,8 +1597,8 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
-            section: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
+            section: Tr.tr("Desktop visualizer"),
             label: Tr.tr("Hide when windows are open"),
             subtext: Tr.tr("Fade the visualizer out while the workspace has windows on it"),
             keywords: "hide windows open tile equalizer equaliser visualiser visualizer auto"
@@ -1518,8 +1606,8 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
-            section: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
+            section: Tr.tr("Desktop visualizer"),
             label: Tr.tr("Hide when silent"),
             subtext: Tr.tr("Fade the visualizer out while no audio is playing"),
             keywords: "hide silent silence quiet idle equalizer equaliser auto"
@@ -1527,7 +1615,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Visualizer position"),
             subtext: Tr.tr("Along the bottom of the screen, or hanging from the top"),
@@ -1536,7 +1624,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Visualizer style"),
             subtext: Tr.tr("Bars, a filled wave, or just the wave's outline"),
@@ -1545,7 +1633,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Bar shape"),
             subtext: Tr.tr("Rounded pills or square blocks"),
@@ -1554,7 +1642,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Visualizer density"),
             subtext: Tr.tr("How many bars it is drawn with. Only this visualizer, not the others"),
@@ -1563,7 +1651,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Visualizer colours"),
             subtext: Tr.tr("The theme colour, a gradient across the screen, or a slowly turning rainbow"),
@@ -1572,7 +1660,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Visualizer response"),
             subtext: Tr.tr("How loudness maps to height. Logarithmic lifts quiet detail, exponential keeps only strong hits"),
@@ -1581,7 +1669,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Visualizer amplitude"),
             keywords: "amplitude height size tall equalizer equaliser"
@@ -1589,7 +1677,7 @@ QtObject {
         {
             page: "panels",
             path: [24],
-            title: Tr.tr("Visualizer"),
+            title: Tr.tr("Desktop visualizer"),
             section: Tr.tr("Appearance"),
             label: Tr.tr("Visualizer smoothness"),
             keywords: "smoothness smooth smoothing responsive snappy speed equalizer equaliser"
@@ -1680,6 +1768,16 @@ QtObject {
             section: Tr.tr("Appearance"),
             label: Tr.tr("Lyrics opacity"),
             keywords: "lyrics opacity transparency alpha fade"
+        },
+
+        {
+            page: "panels",
+            path: [26],
+            title: Tr.tr("Right-click menu"),
+            section: Tr.tr("Reset"),
+            label: Tr.tr("Restore the default menu"),
+            subtext: Tr.tr("Put every entry back where it started, with the extra ones switched off"),
+            keywords: "desktop right click context menu reset default"
         },
 
         {
@@ -1794,6 +1892,20 @@ QtObject {
             page: "services",
             path: [],
             title: Tr.tr("Services"),
+            section: Tr.tr("Display"),
+            label: Tr.tr("Night light")
+        },
+        {
+            page: "services",
+            path: [],
+            title: Tr.tr("Services"),
+            section: Tr.tr("Display"),
+            label: Tr.tr("Temperature")
+        },
+        {
+            page: "services",
+            path: [],
+            title: Tr.tr("Services"),
             section: Tr.tr("Polling"),
             label: Tr.tr("Media refresh"),
             subtext: Tr.tr("How often the media position updates (ms)")
@@ -1821,6 +1933,14 @@ QtObject {
             section: Tr.tr("Media & lyrics"),
             label: Tr.tr("Lyrics backend"),
             subtext: Tr.tr("Source used to fetch synced lyrics")
+        },
+        {
+            page: "services",
+            path: [],
+            title: Tr.tr("Services"),
+            section: Tr.tr("Media & lyrics"),
+            label: Tr.tr("Spicy Lyrics key"),
+            keywords: "spicy lyrics word by word karaoke syllable timed key"
         },
         {
             page: "services",
@@ -1885,28 +2005,17 @@ QtObject {
             page: "services",
             path: [],
             title: Tr.tr("Services"),
-            section: Tr.tr("Screenshots"),
-            label: Tr.tr("Screenshot directory"),
-            subtext: Tr.tr("Folder where captured screenshots are saved"),
-            keywords: "screenshot directory folder save path"
+            section: Tr.tr("Website builds"),
+            label: Tr.tr("Repository"),
+            keywords: "github actions cloudflare pages vercel netlify deploy repository build watcher"
         },
         {
             page: "services",
             path: [],
             title: Tr.tr("Services"),
-            section: Tr.tr("Screenshots"),
-            label: Tr.tr("Auto-save screenshots"),
-            subtext: Tr.tr("Automatically save captures to disk when captured"),
-            keywords: "auto save screenshot preview"
-        },
-        {
-            page: "services",
-            path: [],
-            title: Tr.tr("Services"),
-            section: Tr.tr("Screenshots"),
-            label: Tr.tr("Dismiss preview on save"),
-            subtext: Tr.tr("Close the screenshot preview overlay after saving"),
-            keywords: "dismiss screenshot preview after saving"
+            section: Tr.tr("Website builds"),
+            label: Tr.tr("Builds from"),
+            subtext: Tr.tr("Auto reads GitHub Actions, and for a site built elsewhere (Cloudflare Pages, Vercel, Netlify) the checks those report on each commit")
         },
         {
             page: "services",
@@ -2059,7 +2168,7 @@ QtObject {
             title: Tr.tr("Notifications"),
             section: Tr.tr("Toast events"),
             label: Tr.tr("Repo update available"),
-            subtext: Tr.tr("New commit on cykler01/cykler-caelestia")
+            subtext: Tr.tr("New commit on cykler-caelestia/shell")
         },
 
         {
@@ -2646,6 +2755,22 @@ QtObject {
             page: "power",
             path: [],
             title: Tr.tr("Power & battery"),
+            section: Tr.tr("Charging"),
+            label: Tr.tr("Limit the charge level"),
+            subtext: Tr.tr("Stop charging at the level below, to keep the battery healthy. The laptop's firmware must allow it")
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
+            section: Tr.tr("Charging"),
+            label: Tr.tr("Charge limit"),
+            subtext: Tr.tr("Charging stops at this percentage (%)")
+        },
+        {
+            page: "power",
+            path: [],
+            title: Tr.tr("Power & battery"),
             section: Tr.tr("Power management"),
             label: Tr.tr("Notify when settings change"),
             subtext: Tr.tr("Toast events, in Notifications settings")
@@ -2778,6 +2903,16 @@ QtObject {
         },
 
         {
+            page: "screentime",
+            path: [],
+            title: Tr.tr("Screen time"),
+            section: Tr.tr("Tracking"),
+            label: Tr.tr("Record websites"),
+            subtext: Tr.tr("Also note which website a Firefox-based browser is on, by domain only (github.com, not the page)"),
+            keywords: "websites sites domains browser firefox history"
+        },
+
+        {
             page: "language",
             path: [],
             title: Tr.tr("Language & region"),
@@ -2849,13 +2984,6 @@ QtObject {
             path: [],
             title: Tr.tr("Updates"),
             section: Tr.tr("System & Ecosystem"),
-            label: Tr.tr("CachyOS & AUR Packages")
-        },
-        {
-            page: "updates",
-            path: [],
-            title: Tr.tr("Updates"),
-            section: Tr.tr("System & Ecosystem"),
             label: Tr.tr("Hyprland Ecosystem")
         },
         {
@@ -2872,6 +3000,25 @@ QtObject {
             section: Tr.tr("Repository"),
             label: Tr.tr("Branch"),
             keywords: "git channel version update"
+        },
+
+        {
+            page: "configs",
+            path: [],
+            title: Tr.tr("Configs"),
+            section: Tr.tr("Export"),
+            label: Tr.tr("Export configuration"),
+            subtext: Tr.tr("Choose a folder for the .tar.gz archive"),
+            keywords: "backup archive share copy save"
+        },
+        {
+            page: "configs",
+            path: [],
+            title: Tr.tr("Configs"),
+            section: Tr.tr("Import"),
+            label: Tr.tr("Import configuration"),
+            subtext: Tr.tr("Choose a .tar.gz config archive"),
+            keywords: "restore backup archive load apply"
         },
 
         {

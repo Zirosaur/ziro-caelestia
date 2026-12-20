@@ -4,11 +4,31 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Caelestia.Config
+import Caelestia.Services
 import qs.components.misc
 import qs.services
 
 Scope {
-    property alias lock: lock
+    id: root
+
+    // Hyprland can remove a monitor before Qt drops its screen, and its temporary FALLBACK
+    // output can disappear as soon as a real monitor returns. Capturing either of those makes
+    // Hyprland drop the client on the next resume, so only screens both sides still agree on are
+    // safe to capture
+    readonly property list<ShellScreen> captureScreens: {
+        const monitors = Hypr.monitors.values;
+        return Quickshell.screens.filter(screen => {
+            const name = screen.name;
+            const lock = GlobalConfig.forScreen(name).lock;
+            return name && name !== "FALLBACK" && monitors.some(monitor => monitor.name === name) && !lock.useWallpaper && (lock.wallpaper ?? "") === "";
+        });
+    }
+
+    Component.onCompleted: Hypr.extras.batchRequest(["j/getoption misc:allow_session_lock_restore", "j/locked"], (allowRestore, locked) => {
+        if (allowRestore.bool && locked.locked)
+            SessionManager.lockRequested();
+    })
 
     WlSessionLock {
         id: lock
@@ -16,11 +36,17 @@ Scope {
         signal unlock
 
         onLockedChanged: SoundEffects.play(locked ? "screenLock" : "screenUnlock")
+        onSecureChanged: SessionManager.locked = secure
 
         LockSurface {
             lock: lock
             pam: pam
+            captureScreen: root.captureScreens.includes(screen) ? screen : null
         }
+    }
+
+    Recovery {
+        lock: lock
     }
 
     // NOTE(fork): published so anything outside the lock can tell the session is locked, e.g. the
@@ -45,17 +71,33 @@ Scope {
         lock: lock
     }
 
+    Connections {
+        function onLockRequested(): void {
+            lock.locked = true;
+            Qt.callLater(() => SessionManager.locked = lock.locked);
+        }
+
+        function onUnlockRequested(): void {
+            if (lock.locked)
+                lock.unlock();
+        }
+
+        target: SessionManager
+    }
+
     Loader {
+        property bool primed: false
+
         asynchronous: true
-        active: true
-        onLoaded: active = false
+        active: !primed && !lock.locked && root.captureScreens.length > 0
+        onLoaded: primed = true
 
         // Force a load of a screencopy so the one in the lock works
         // My guess is the ICC backend loads async on first request, which if the lock is
         // the first request it fails to capture (because it's async and the compositor
         // refuses capture when locked)
         sourceComponent: ScreencopyView {
-            captureSource: Quickshell.screens[0]
+            captureSource: root.captureScreens[0] ?? null
         }
     }
 
@@ -64,7 +106,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "lock"
         description: "Lock the current session"
-        onPressed: lock.locked = true
+        onPressed: SessionManager.lockRequested()
     }
 
     // qmllint disable unresolved-type
@@ -72,20 +114,20 @@ Scope {
         // qmllint enable unresolved-type
         name: "unlock"
         description: "Unlock the current session"
-        onPressed: lock.unlock()
+        onPressed: SessionManager.unlockRequested()
     }
 
     IpcHandler {
         function lock(): void {
-            lock.locked = true;
+            SessionManager.lockRequested();
         }
 
         function unlock(): void {
-            lock.unlock();
+            SessionManager.unlockRequested();
         }
 
         function isLocked(): bool {
-            return lock.locked;
+            return SessionManager.locked;
         }
 
         target: "lock"

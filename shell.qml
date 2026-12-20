@@ -11,6 +11,7 @@ import "modules/bottomtext"
 import "modules/areapicker"
 import "modules/notifpopout"
 import "modules/overview"
+import "modules/switcher"
 import "modules/polkit"
 import "modules/todopopout"
 import "modules/notepadpopout"
@@ -22,13 +23,14 @@ import Caelestia
 import Caelestia.Config
 import qs.services
 import qs.modules.areapicker
-import qs.modules.forcequit
-import qs.modules.mirrorbar
 import qs.modules.background
 import qs.modules.bottomtext
 import qs.modules.drawers
-import qs.modules.lock
 import qs.modules.festive
+import qs.modules.forcequit
+import qs.modules.lock
+import qs.modules.mirrorbar
+import qs.modules.webcam
 import qs.daemons
 
 ShellRoot {
@@ -57,6 +59,11 @@ ShellRoot {
         // NOTE(fork): the website's builds are watched from the start, so a run is caught whether
         // or not its card is on the desktop
         Builds;
+        // NOTE(fork): puts a saved charge limit back at startup, before the card is ever opened
+        ChargeLimit;
+        // NOTE(fork): reads whether Wormhole is on at startup, so its floating window rule is
+        // ready before the first portal dialog request
+        Wormhole;
         Weather.reload();
 
         if (GlobalConfig.utilities.vpn.enabled)
@@ -93,24 +100,35 @@ ShellRoot {
     ForceQuit {}
     // NOTE(fork): the strip over a mirrored phone's window; see modules/mirrorbar
     MirrorBar {}
+    // NOTE(fork): the webcam mirror's window; see modules/webcam
+    WebcamMirror {}
     NotifPopout {}
     Overview {}
+    // NOTE(fork): Alt+Tab, a row of live window pictures; see modules/switcher
+    Switcher {}
     TodoPopout {}
     NotepadPopout {}
-    Lock {
-        id: lock
+    // Both sit behind the same switch, so with lock.enabled off there is no lock screen to show
+    // and none to edit
+    Loader {
+        active: Config.lock.enabled
+        sourceComponent: Lock {}
     }
     // NOTE(fork): the lock screen layout editor, opened from Nexus
-    LockEditor {}
+    Loader {
+        active: Config.lock.enabled
+        sourceComponent: LockEditor {}
+    }
 
     // Daemons
     Shortcuts {}
     BatteryMonitor {}
-    IdleMonitors {
-        lock: lock
-    }
+    IdleMonitors {}
     WallpaperRotator {}
     LoginScreenSync {}
+    UsageTracker {}
+    OffscreenRescue {}
+    NotchDemo {}
     MonitorIdentifier {
         id: monitorIdentifier
     }

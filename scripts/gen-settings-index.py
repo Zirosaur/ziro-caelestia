@@ -45,6 +45,7 @@ PAGES: dict[str, list[str]] = {
         "BarClock", "NotchPanel", "OverviewPanel", "DesktopPanel", "LockPanel", "BarLayout",
         "SessionPanel", "_retired", "WidgetsPanel", "AddWidgetPanel", "DashWidgetsPanel",
         "StocksPanel", "ProgressPanel", "SystemPanel", "EqualizerPanel", "LyricsPanel",
+        "DeskMenuPanel",
     ],
     "layout": ["LayoutPage"],
     "apps": ["AppsPage", "AllApps", "AppInfo"],
@@ -59,8 +60,10 @@ PAGES: dict[str, list[str]] = {
     "input": ["InputPage"],
     "keybinds": ["KeybindsPage"],
     "power": ["BatteryPage"],
+    "screentime": ["ScreenTimePage"],
     "language": ["LanguageAndRegion", "WeatherLocation"],
     "updates": ["UpdatesPage"],
+    "configs": ["ConfigsPage"],
     "plugins": ["PluginsPage", "PluginDetailPage"],
     "about": ["AboutPage"],
 }
@@ -117,6 +120,9 @@ MANUAL_ENTRIES: dict[str, list[tuple[str, str, str, str]]] = {
     ],
     "NotificationSourcesPage": [
         ("", "Notification sources", "Mute or allow notifications per app", "app block mute allow per app"),
+    ],
+    "SidebarPanel": [
+        ("Music", "Music folder", "Folder the player reads tracks from", "music directory path library songs"),
     ],
     "DashWidgetsPanel": [
         ("", "Dashboard widgets", "Reorder, resize and show or hide the dashboard cards", "cards tiles home"),

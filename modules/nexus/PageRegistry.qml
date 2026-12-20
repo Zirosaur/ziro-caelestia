@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import Caelestia.Config
 import Caelestia.I18n
 
 // The settings sidebar. The order here is the order shown, and it has to match PageCompRegistry.pageComps entry for
@@ -11,6 +12,16 @@ QtObject {
 
     function indexOfKey(key: string): int {
         return pages.findIndex(p => p.key === key);
+    }
+
+    // NOTE(fork): whether a page is listed. One that belongs to a plugin (`requires`) is left out
+    // of the sidebar and the search while that plugin is not installed
+    function shown(page: var): bool {
+        switch (page.requires ?? "") {
+        case "screentime":
+            return GlobalConfig.general.screenTime.enabled;
+        }
+        return true;
     }
 
     readonly property list<var> pages: [
@@ -27,7 +38,7 @@ QtObject {
             key: "assets",
             label: Tr.tr("Shell assets"),
             icon: "image",
-            description: Tr.tr("Logo, gifs, placeholder images, bottom texts"),
+            description: Tr.tr("Logo, gifs, placeholder images, splash texts"),
             category: "appearance"
         },
 
@@ -119,6 +130,15 @@ QtObject {
             description: Tr.tr("Power profiles, thresholds, power saving"),
             category: "devices"
         },
+        {
+            // NOTE(fork): screen time and battery use per app
+            key: "screentime",
+            requires: "screentime",
+            label: Tr.tr("Screen time"),
+            icon: "hourglass",
+            description: Tr.tr("Time on screen and battery use by app"),
+            category: "devices"
+        },
 
         // System
         {
@@ -133,6 +153,13 @@ QtObject {
             label: Tr.tr("Updates"),
             icon: "update",
             description: Tr.tr("System updates"),
+            category: "system"
+        },
+        {
+            key: "configs",
+            label: Tr.tr("Configs"),
+            icon: "settings_backup_restore",
+            description: Tr.tr("Export and import shell settings"),
             category: "system"
         },
         {

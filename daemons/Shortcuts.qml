@@ -11,7 +11,7 @@ Scope {
     id: root
 
     property bool launcherInterrupted
-    readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
+    readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
 
     // qmllint disable unresolved-type
     CustomShortcut {
@@ -100,12 +100,18 @@ Scope {
     CustomShortcut {
         // qmllint enable unresolved-type
         name: "notifPopoutClose"
-        description: "Close the sidebar, or go back a tab"
+        description: "Close the sidebar, go back a tab, or open the overview"
         onPressed: {
             const screenState = ShellState.forActive();
-            // With the overview up the same swipe turns its page instead
-            if (screenState.overview) {
-                screenState.overviewPageRequested(-1);
+            // NOTE(fork): the overview comes out of the left edge, so this swipe (left to right)
+            // pulls it out - but only with the sidebar closed, and the other swipe puts it away.
+            // Swiping this way again with it open does nothing, rather than anything surprising
+            if (screenState.overview)
+                return;
+
+            if (!screenState.sidebar) {
+                if (!root.hasFullscreen)
+                    screenState.overview = true;
                 return;
             }
 
@@ -113,7 +119,7 @@ Scope {
             // from the first tab does it close the sidebar
             const tabs = SidebarTabs.keys;
             const at = tabs.indexOf(screenState.notifPopoutTabKey);
-            if (screenState.sidebar && at > 0)
+            if (at > 0)
                 screenState.notifPopoutTabKey = tabs[at - 1];
             else
                 screenState.sidebar = false;
@@ -129,8 +135,10 @@ Scope {
         description: "Open the sidebar, or switch its tab"
         onPressed: {
             const screenState = ShellState.forActive();
+            // NOTE(fork): with the overview out, this swipe (right to left) puts it back into the
+            // edge it came from; the sidebar only comes out once it is closed
             if (screenState.overview) {
-                screenState.overviewPageRequested(1);
+                screenState.overview = false;
                 return;
             }
 
@@ -224,9 +232,11 @@ Scope {
         name: "sidebar"
         description: "Toggle sidebar"
         onPressed: {
-            if (root.hasFullscreen || !Config.sidebar.enabled)
+            if (root.hasFullscreen)
                 return;
             const screenState = ShellState.forActive();
+            if (!screenState || !Config.forScreen(screenState.modelData.name).sidebar.enabled)
+                return;
             screenState.sidebar = !screenState.sidebar;
         }
     }
@@ -270,9 +280,48 @@ Scope {
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
+        // NOTE(fork): opens the launcher's emoji picker, in place of the CLI's fuzzel one
+        // (`caelestia emoji -p`). A second press while it is open closes it again
+        name: "emoji"
+        description: "Toggle the emoji picker"
+        onPressed: {
+            if (root.hasFullscreen)
+                return;
+
+            const screenState = ShellState.forActive();
+            if (screenState.launcher && screenState.launcherEmojiMode) {
+                screenState.launcher = false;
+                return;
+            }
+
+            screenState.launcherClipboardMode = false;
+            screenState.launcherSearchRequest = `${GlobalConfig.launcher.actionPrefix}emoji `;
+            screenState.launcherEmojiMode = true;
+            screenState.launcher = true;
+        }
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
         name: "ocr"
         description: "Run OCR"
         onPressed: Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/ocr.sh`])
+    }
+
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        // NOTE(fork): the QR & barcode scanner plugin's keybind. The bind itself is only made
+        // while the plugin is on (see services/Hypr.qml), and this refuses a stale one as well
+        name: "qrscan"
+        description: "Scan a QR code or barcode"
+        onPressed: {
+            if (!GlobalConfig.plugins.qrScan.enabled)
+                return;
+            const open = GlobalConfig.plugins.qrScan.action === QrScanAction.Open;
+            Quickshell.execDetached(["bash", `${Quickshell.shellDir}/assets/qrscan.sh`, ...(open ? ["open"] : [])]);
+        }
     }
 
     IpcHandler {

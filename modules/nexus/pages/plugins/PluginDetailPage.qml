@@ -34,12 +34,25 @@ PageBase {
     readonly property Component equalizerComp: Component {
         EqualizerSettings {}
     }
+    readonly property Component qrComp: Component {
+        QrSettings {}
+    }
+    readonly property Component webcamComp: Component {
+        WebcamSettings {}
+    }
+    readonly property Component wormholeComp: Component {
+        WormholeSettings {}
+    }
 
     // What to say before it is installed, for the plugins with nothing to set
     readonly property var hints: ({
             supergfxctl: Tr.tr("Once installed, type the launcher's action prefix followed by gpu to switch modes."),
             phone: Tr.tr("Once installed, the phone card shows in the utilities panel. Pair your phone with KDE Connect first."),
-            music: Tr.tr("Once installed, the music tab shows in the sidebar, playing what is in your music folder.")
+            music: Tr.tr("Once installed, the music tab shows in the sidebar, playing what is in your music folder."),
+            screentime: Tr.tr("Once installed, recording starts and a Screen time page shows in settings under Devices. Removing it stops recording; what was recorded is kept."),
+            qrscan: Tr.tr("Once installed, use it from the launcher, the right-click menu, a hot corner or Super + Shift + Q. It needs zbar, which provides zbarimg."),
+            webcam: Tr.tr("Once installed, open it from the launcher, the right-click menu or the utilities panel. It uses the default camera and only turns it on while the mirror is open."),
+            wormhole: Tr.tr("Installing builds AstraSuite's Wormhole from source into ~/.local with CMake and selects it for desktop portals. It needs git, CMake, a C++ compiler and the Qt 6, PipeWire and Wayland development packages.")
         })
 
     title: plugin.name
@@ -128,7 +141,9 @@ PageBase {
                         onClicked: {
                             const on = !root.installed;
                             PluginCatalog.setInstalled(root.plugin.id, on);
-                            Toaster.toast(on ? Tr.tr("%1 installed").arg(root.plugin.name) : Tr.tr("%1 removed").arg(root.plugin.name), on ? root.plugin.summary : Tr.tr("Its settings are kept for next time"), root.plugin.icon, on ? Toast.Success : Toast.Info);
+                            // NOTE(fork): Wormhole builds in the background and says when it finishes
+                            if (root.plugin.id !== "wormhole")
+                                Toaster.toast(on ? Tr.tr("%1 installed").arg(root.plugin.name) : Tr.tr("%1 removed").arg(root.plugin.name), on ? root.plugin.summary : Tr.tr("Its settings are kept for next time"), root.plugin.icon, on ? Toast.Success : Toast.Info);
                         }
                     }
                 }
@@ -185,7 +200,7 @@ PageBase {
         Loader {
             Layout.fillWidth: true
             Layout.topMargin: Tokens.spacing.medium
-            active: root.installed || root.plugin.id === "scheduling"
+            active: root.installed || root.plugin.id === "scheduling" || root.plugin.id === "wormhole"
 
             sourceComponent: {
                 switch (root.plugin.id) {
@@ -199,6 +214,12 @@ PageBase {
                     return root.aiComp;
                 case "equalizer":
                     return root.equalizerComp;
+                case "qrscan":
+                    return root.qrComp;
+                case "webcam":
+                    return root.webcamComp;
+                case "wormhole":
+                    return root.wormholeComp;
                 }
                 return null;
             }
@@ -209,7 +230,7 @@ PageBase {
             Layout.topMargin: Tokens.spacing.medium
             first: true
             last: true
-            visible: !root.installed && root.plugin.id !== "scheduling"
+            visible: !root.installed && root.plugin.id !== "scheduling" && root.plugin.id !== "wormhole"
             implicitHeight: hint.implicitHeight + Tokens.padding.large * 2
 
             RowLayout {

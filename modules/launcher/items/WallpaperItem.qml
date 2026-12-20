@@ -13,6 +13,8 @@ Item {
     required property FileSystemEntry modelData
     required property ScreenState screenState
 
+    readonly property bool isVideo: Wallpapers.isVideo(modelData.path)
+
     scale: 0.5
     opacity: 0
     z: PathView.z ?? 0 // qmllint disable missing-property
@@ -30,7 +32,7 @@ Item {
 
         radius: Tokens.rounding.large
         onClicked: {
-            Wallpapers.setWallpaper(root.modelData.path);
+            Wallpapers.setWallpaper(root.modelData.path, root.screenState.modelData.name);
             root.screenState.launcher = false;
         }
     }
@@ -61,7 +63,7 @@ Item {
 
         MaterialIcon {
             anchors.centerIn: parent
-            text: "image"
+            text: root.isVideo ? "movie" : "image"
             color: Colours.tPalette.m3outline
             fontStyle: Tokens.font.icon.builders.extraLarge.scale(2).weight(Font.DemiBold).build()
         }

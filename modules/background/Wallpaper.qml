@@ -1,8 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Services
 import qs.components
 import qs.components.filedialog
 import qs.components.widgets
@@ -12,6 +14,7 @@ import qs.utils
 Item {
     id: root
 
+    required property ShellScreen screen
     property bool completed
     readonly property bool ready: impl.ready
 
@@ -59,7 +62,7 @@ Item {
                             title: Tr.tr("Select a wallpaper")
                             filterLabel: Tr.tr("Image files")
                             filters: Images.validImageExtensions
-                            onAccepted: path => Wallpapers.setWallpaper(path)
+                            onAccepted: path => Wallpapers.setWallpaper(path, root.screen.name)
                         }
 
                         StateLayer {
@@ -87,6 +90,8 @@ Item {
         id: impl
 
         anchors.fill: parent
+        source: Wallpapers.displayFor(root.screen.name)
         paused: PowerSaving.pauseWallpaper
+        playing: !SessionManager.locked && !Hypr.hasFullscreenWindow(Hypr.monitorFor(root.screen))
     }
 }

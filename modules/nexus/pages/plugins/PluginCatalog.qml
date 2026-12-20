@@ -103,6 +103,37 @@ Singleton {
             features: [Tr.tr("Launcher action"), Tr.tr("Sidebar chat tab"), Tr.tr("Needs an API key or Ollama")]
         },
         {
+            // NOTE(fork): screen time was always on for everyone; most people never look at it
+            id: "screentime",
+            name: Tr.tr("Screen time"),
+            icon: "hourglass",
+            category: "tools",
+            tint: "#ffcc80",
+            summary: Tr.tr("See how long you spend in each app and on each website"),
+            description: Tr.tr("Records the time you spend in each app, and in a Firefox-based browser on each website, and what each app costs the battery. A Screen time page in settings breaks it down by hour, day and week, and by app, website or category."),
+            features: [Tr.tr("Time per app and website"), Tr.tr("Hour, day and week views"), Tr.tr("Battery use per app")]
+        },
+        {
+            id: "qrscan",
+            name: Tr.tr("QR & barcode scanner"),
+            icon: "qr_code_scanner",
+            category: "tools",
+            tint: "#ffd54f",
+            summary: Tr.tr("Read a QR code or barcode from a part of the screen"),
+            description: Tr.tr("Adds a scanner action to the launcher, an entry to the desktop's right-click menu and a choice to every hot corner, and binds it to Super + Shift + Q. Pick a region of the screen and the code in it is copied to the clipboard or opened, as set on its page. Needs zbar, which provides zbarimg."),
+            features: [Tr.tr("Launcher action"), Tr.tr("Right-click menu and hot corner"), Tr.tr("Needs zbar")]
+        },
+        {
+            id: "webcam",
+            name: Tr.tr("Webcam mirror"),
+            icon: "videocam",
+            category: "tools",
+            tint: "#90caf9",
+            summary: Tr.tr("See yourself while you talk or record"),
+            description: Tr.tr("Shows a live picture from the camera in a small window over the desktop. Open it from the launcher, the right-click menu or the utilities panel, and close it with the cross; the camera turns off when it closes."),
+            features: [Tr.tr("Launcher action"), Tr.tr("Right-click menu"), Tr.tr("Utilities button")]
+        },
+        {
             id: "phone",
             name: Tr.tr("Phone integration"),
             icon: "smartphone",
@@ -131,6 +162,16 @@ Singleton {
             summary: Tr.tr("A ten band equalizer for everything you hear"),
             description: Tr.tr("Routes all audio through a PipeWire filter chain with ten bands and presets, tuned from the media tab of the dashboard. Off until installed, since it changes how all your sound is played."),
             features: [Tr.tr("Ten bands and presets"), Tr.tr("Tuned in the dashboard"), Tr.tr("Needs the PipeWire filter chain")]
+        },
+        {
+            id: "wormhole",
+            name: Tr.tr("Desktop portals (Wormhole)"),
+            icon: "hub",
+            category: "system",
+            tint: "#90caf9",
+            summary: Tr.tr("Material 3 portal dialogs that match the shell"),
+            description: Tr.tr("Builds AstraSuite's Wormhole, a desktop portal backend whose file pickers, app choosers, screen sharing, permissions and other dialogs use the shell's colours, fonts and shapes, and selects it for xdg-desktop-portal. The shell keeps its own screenshot and colour picker. It installs into ~/.local without root; the previous portal settings are kept as a backup."),
+            features: [Tr.tr("Screen sharing and permissions"), Tr.tr("File and app pickers"), Tr.tr("Built from source into ~/.local")]
         },
         {
             id: "dragselect",
@@ -170,10 +211,19 @@ Singleton {
             return GlobalConfig.launcher.enableAiSearch || (GlobalConfig.sidebar.aiChat ?? false);
         case "phone":
             return GlobalConfig.utilities.cards.phoneShare;
+        // The same setting the tracker always followed, so turning it on here is recording on
+        case "screentime":
+            return GlobalConfig.general.screenTime.enabled;
         case "music":
             return GlobalConfig.sidebar.music ?? true;
         case "equalizer":
             return GlobalConfig.services.equalizer;
+        case "qrscan":
+            return GlobalConfig.plugins.qrScan.enabled;
+        case "webcam":
+            return GlobalConfig.plugins.webcam.enabled;
+        case "wormhole":
+            return Wormhole.installed;
         }
         return false;
     }
@@ -182,6 +232,8 @@ Singleton {
     function available(id: string): bool {
         if (id === "scheduling")
             return Scheduling.available && !Scheduling.busy;
+        if (id === "wormhole")
+            return !Wormhole.busy;
         return true;
     }
 
@@ -212,12 +264,61 @@ Singleton {
         case "phone":
             GlobalConfig.utilities.cards.phoneShare = on;
             break;
+        case "screentime":
+            GlobalConfig.general.screenTime.enabled = on;
+            break;
         case "music":
             GlobalConfig.sidebar.music = on;
             break;
         case "equalizer":
             GlobalConfig.services.equalizer = on;
             break;
+        case "qrscan":
+            GlobalConfig.plugins.qrScan.enabled = on;
+            break;
+        case "wormhole":
+            if (on)
+                Wormhole.install();
+            else
+                Wormhole.remove();
+            break;
+        case "webcam": {
+            GlobalConfig.plugins.webcam.enabled = on;
+
+            // The utilities button and the right-click menu entry follow the plugin, so they are
+            // there the first time it is installed without a trip to rearrange either list
+            const toggles = GlobalConfig.utilities.quickToggles;
+            let listed = false;
+            for (let i = 0; i < toggles.count; i++) {
+                if (toggles.at(i).id === "webcam") {
+                    toggles.at(i).enabled = on;
+                    listed = true;
+                }
+            }
+            if (on && !listed)
+                toggles.insert({
+                    id: "webcam",
+                    enabled: true
+                });
+
+            const menu = GlobalConfig.background.deskMenu;
+            listed = false;
+            for (let i = 0; i < menu.count; i++) {
+                if (menu.at(i).id === "webcam") {
+                    menu.at(i).enabled = on;
+                    listed = true;
+                }
+            }
+            if (on && !listed)
+                menu.insert({
+                    id: "webcam",
+                    enabled: true
+                });
+
+            if (!on)
+                Webcam.close();
+            break;
+        }
         }
     }
 }

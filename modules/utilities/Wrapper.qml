@@ -25,7 +25,7 @@ Item {
         reloadableId: "utilities"
     }
     readonly property bool showUtils: screenState.utilities && Config.utilities.enabled && !(screenState.session && Config.session.enabled)
-    readonly property bool shouldBeActive: (screenState.sidebar && !Config.sidebar.fullHeight) || showUtils
+    readonly property bool shouldBeActive: (sidebar.shouldBeActive && !Config.sidebar.fullHeight) || showUtils
     readonly property real totalPadding: content.anchors.margins + CUtils.clamp(content.anchors.margins - Config.border.thickness, 0, content.anchors.margins)
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
     property real offsetScale: shouldBeActive ? 0 : 1
@@ -42,10 +42,12 @@ Item {
         return a * t + b * (1 - t);
     }
     opacity: 1 - offsetScale
+    // The cards are laid out at a fixed width (below) and cut at the moving edge
+    clip: true
 
     states: State {
         name: "attachedToSidebar"
-        when: root.screenState.sidebar
+        when: root.sidebar.shouldBeActive
 
         PropertyChanges {
             root.sidebarLerp: 1
@@ -97,7 +99,9 @@ Item {
             // The content itself keeps its normal (unmirrored) layout
             LayoutMirroring.enabled: false
             LayoutMirroring.childrenInherit: true
-            implicitWidth: root.implicitWidth - root.totalPadding
+            // Laid out at the panel's resting width, not the animated one: following the animation
+            // re-laid out every card on every frame and made the open/close judder
+            implicitWidth: (root.screenState.sidebar && !root.showUtils ? root.sidebar.implicitWidth : Tokens.sizes.utilities.width) - root.totalPadding
             props: root.props
             screenState: root.screenState
             popouts: root.popouts
