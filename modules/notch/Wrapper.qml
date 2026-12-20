@@ -255,7 +255,17 @@ Item {
     // so with a bar down one side the middle of what is left sits half the bar's width off the
     // middle of the screen, and the notch hung there. Start and End still go to the edges of the
     // area they are in
-    readonly property real hangX: root.Config.notch.align === PanelAlign.Start ? 0 : root.Config.notch.align === PanelAlign.End ? parent.width - width : (parent.width - width) / 2 + (barRef ? (barRef.insetRight - barRef.insetLeft) / 2 : 0)
+    readonly property real hangX: root.Config.notch.align === PanelAlign.Start ? 0 : root.Config.notch.align === PanelAlign.End ? parent.width - width : (parent.width - width) / 2 + (barRef ? (barRef.insetRight - barRef.insetLeft) / 2 : 0) + groupShift
+
+    // NOTE(fork): how far the side bubbles reach out either side of the pill, once they are in
+    readonly property real leftExtTarget: (downloadBubble.shown ? downloadBubble.width + downloadBubble.gap : 0) + (recordingBubble.shown ? recordingBubble.width + recordingBubble.gap : 0) + (shelfBubble.shown ? shelfBubble.width + shelfBubble.gap : 0)
+    readonly property real rightExtTarget: (timerBubble.shown ? timerBubble.width + timerBubble.gap : 0) + (stopwatchBubble.shown ? stopwatchBubble.width + stopwatchBubble.gap : 0) + (buildBubble.shown ? buildBubble.width + buildBubble.gap : 0)
+    // Centred, it is the whole row - bubbles and pill together - that sits in the middle, not the
+    // pill with the bubbles hung off one side of it: a recording on its own put everything left of
+    // centre, and further still once the bubble opened out under the pointer. Eased as bubbles
+    // come, go and open, but not while the notch is hidden or on its way in, so it arrives already
+    // in its place rather than sliding sideways as it lands
+    property real groupShift: root.Config.notch.align === PanelAlign.Start || root.Config.notch.align === PanelAlign.End ? 0 : (leftExtTarget - rightExtTarget) / 2
 
     readonly property real hangY: (-height - 5) * offsetScale
     // Centre of the bar band on a vertical bar: across its thickness, and halfway along the screen
