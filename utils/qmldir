@@ -1,0 +1,12 @@
+module qs.utils
+singleton BluetoothDevices 1.0 BluetoothDevices.qml
+singleton Demo 1.0 Demo.qml
+singleton DeskMenuCatalog 1.0 DeskMenuCatalog.qml
+singleton Icons 1.0 Icons.qml
+singleton Images 1.0 Images.qml
+singleton NetworkConnection 1.0 NetworkConnection.qml
+singleton Paths 1.0 Paths.qml
+Searcher 1.0 Searcher.qml
+singleton Strings 1.0 Strings.qml
+singleton SysInfo 1.0 SysInfo.qml
+singleton WidgetCatalog 1.0 WidgetCatalog.qml

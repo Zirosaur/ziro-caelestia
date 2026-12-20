@@ -1,0 +1,9 @@
+module qs.daemons
+BatteryMonitor 1.0 BatteryMonitor.qml
+IdleMonitors 1.0 IdleMonitors.qml
+LoginScreenSync 1.0 LoginScreenSync.qml
+NotchDemo 1.0 NotchDemo.qml
+OffscreenRescue 1.0 OffscreenRescue.qml
+Shortcuts 1.0 Shortcuts.qml
+UsageTracker 1.0 UsageTracker.qml
+WallpaperRotator 1.0 WallpaperRotator.qml

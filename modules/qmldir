@@ -1,0 +1,3 @@
+module qs.modules
+MonitorIdentifier 1.0 MonitorIdentifier.qml
+ServiceLoader 1.0 ServiceLoader.qml
