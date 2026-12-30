@@ -72,9 +72,9 @@ StyledRect {
                 text: {
                     const mode = root.hoveredMode >= 0 ? root.hoveredMode : IdleInhibitor.mode;
                     if (mode >= IdleInhibitor.preventLockAndSleepMode)
-                        return Tr.trCtx("Won't lock or sleep, even with the lid shut", "idle inhibitor");
+                        return Tr.trCtx("Won't lock or sleep while lid is open", "idle inhibitor");
                     if (mode >= IdleInhibitor.preventSleepMode)
-                        return Tr.trCtx("Won't sleep when idle or with the lid shut", "idle inhibitor");
+                        return Tr.trCtx("Won't sleep when idle while lid is open", "idle inhibitor");
                     return Tr.trCtx("Normal power management", "idle inhibitor");
                 }
                 animate: true

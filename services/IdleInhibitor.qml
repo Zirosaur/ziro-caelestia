@@ -116,7 +116,7 @@ Singleton {
     // (or the shell going away for any reason) closes the pipe and lets the lock go - nothing is
     // left behind holding it
     Process {
-        running: root.active
+        running: false
         stdinEnabled: true
         command: ["systemd-inhibit", "--what=handle-lid-switch", "--who=Caelestia", "--why=Keep awake is on", "--mode=block", "cat"]
         onExited: code => {
